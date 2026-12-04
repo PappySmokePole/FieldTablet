@@ -129,6 +129,94 @@ namespace FieldTablet
             }
         }
 
+        // ---------- floor plans (inside buildings) ----------
+
+        /// <summary>Marks a wall pixel in the surfaces array of a floor drawing.</summary>
+        public const byte PlanWall = 250;
+
+        private static readonly Color32 PlanFloor = new Color32(214, 209, 196, 255);
+        private static readonly Color32 PlanRaised = new Color32(168, 164, 154, 255);  // furniture, racks, counters
+        private static readonly Color32 PlanLower = new Color32(138, 134, 126, 255);   // stairs down, pits, lower rooms
+        private static readonly Color32 PlanWallInk = new Color32(34, 37, 37, 255);
+
+        private const byte KindNone = 0, KindFloor = 1, KindRaised = 2, KindLower = 3, KindWall = 4;
+
+        /// <summary>
+        /// Runs on a worker thread. A plain floor plan: one floor colour, dark walls, furniture and lower areas as flat
+        /// blocks. No materials or lighting, so it reads cleanly. Single stray wall pixels are dropped and one-pixel
+        /// gaps in walls are closed.
+        /// </summary>
+        public static Color32[] ShadePlan(int w, int h, float[] heights, byte[] surfaces, float top)
+        {
+            float floor = MostCommonHeight(heights, surfaces, top - 4f, top);
+            var kind = new byte[w * h];
+            for (int i = 0; i < kind.Length; i++)
+            {
+                if (surfaces[i] == PlanWall) kind[i] = KindWall;
+                else if (float.IsNaN(heights[i])) kind[i] = KindNone;
+                else if (heights[i] > floor + 0.35f) kind[i] = KindRaised;
+                else if (heights[i] < floor - 0.35f) kind[i] = KindLower;
+                else kind[i] = KindFloor;
+            }
+
+            var clean = (byte[])kind.Clone();
+            for (int y = 1; y < h - 1; y++)
+            {
+                for (int x = 1; x < w - 1; x++)
+                {
+                    int i = y * w + x;
+                    bool l = kind[i - 1] == KindWall, r = kind[i + 1] == KindWall, d = kind[i - w] == KindWall, u = kind[i + w] == KindWall;
+                    if (kind[i] == KindWall && !l && !r && !d && !u) clean[i] = KindFloor;
+                    else if (kind[i] != KindWall && kind[i] != KindNone && ((l && r) || (d && u))) clean[i] = KindWall;
+                }
+            }
+
+            var pixels = new Color32[w * h];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                switch (clean[i])
+                {
+                    case KindFloor: pixels[i] = PlanFloor; break;
+                    case KindRaised: pixels[i] = PlanRaised; break;
+                    case KindLower: pixels[i] = PlanLower; break;
+                    case KindWall: pixels[i] = PlanWallInk; break;
+                    default: pixels[i] = default; break; // see-through: the normal map shows
+                }
+            }
+
+            // A dark rim where the building meets the outdoors, so its outline reads even without a wall there.
+            for (int y = 1; y < h - 1; y++)
+            {
+                for (int x = 1; x < w - 1; x++)
+                {
+                    int i = y * w + x;
+                    if (clean[i] == KindNone || clean[i] == KindWall) continue;
+                    if (clean[i - 1] == KindNone || clean[i + 1] == KindNone || clean[i - w] == KindNone || clean[i + w] == KindNone)
+                    {
+                        pixels[i] = PlanWallInk;
+                    }
+                }
+            }
+            return pixels;
+        }
+
+        /// <summary>The floor you're on: the height most of the drawing's ground is at (20 cm steps).</summary>
+        private static float MostCommonHeight(float[] heights, byte[] surfaces, float low, float high)
+        {
+            const float bin = 0.2f;
+            int bins = Mathf.Max(1, Mathf.CeilToInt((high - low) / bin));
+            var counts = new int[bins];
+            for (int i = 0; i < heights.Length; i++)
+            {
+                float v = heights[i];
+                if (float.IsNaN(v) || surfaces[i] == PlanWall || v < low || v >= high) continue;
+                counts[Mathf.Min(bins - 1, (int)((v - low) / bin))]++;
+            }
+            int best = 0;
+            for (int b = 1; b < bins; b++) if (counts[b] > counts[best]) best = b;
+            return low + (best + 0.5f) * bin;
+        }
+
         public static Texture2D Upload(int w, int h, Color32[] pixels)
         {
             var texture = new Texture2D(w, h, TextureFormat.RGBA32, false)

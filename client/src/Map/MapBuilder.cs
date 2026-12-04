@@ -62,7 +62,7 @@ namespace FieldTablet
                             {
                                 heights[i] = startY; // a wall (or a tall rack) passes through this height
                                 light[i] = 200;
-                                surfaces[i] = Surface.Structure;
+                                surfaces[i] = MapShader.PlanWall;
                                 continue;
                             }
                         }
@@ -109,11 +109,15 @@ namespace FieldTablet
             Color32[] pixels = null;
             Exception shadeError = null;
             bool transparent = map.Transparent;
+            bool plan = map.Cover != null;
+            float planTop = startY;
             var shading = Task.Run(() =>
             {
                 try
                 {
-                    pixels = MapShader.Shade(w, h, map.SizeX, map.SizeZ, heights, light, surfaces, canopies);
+                    pixels = plan
+                        ? MapShader.ShadePlan(w, h, heights, surfaces, planTop)
+                        : MapShader.Shade(w, h, map.SizeX, map.SizeZ, heights, light, surfaces, canopies);
                     if (transparent)
                     {
                         for (int p = 0; p < pixels.Length; p++) if (float.IsNaN(heights[p])) pixels[p] = default;
