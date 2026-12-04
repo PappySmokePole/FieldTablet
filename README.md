@@ -3,6 +3,8 @@
 An in-raid map for SPT that shows **your extracts**, **where your tasks are** and **where your teammates are**.
 Press one key in raid and a tablet opens with a map of the level. Great if you're new to Tarkov, handy for everyone.
 
+![Field Tablet map on Woods](docs/map-overview.png)
+
 - **Map** drawn from the level itself the first time you play a map (a few seconds, shown as a progress bar),
   then saved, so later raids open it instantly. Labs and Factory also get a per-floor view.
 - **Tasks**: your started tasks for this map, with pins where objectives and quest items are. Works with
