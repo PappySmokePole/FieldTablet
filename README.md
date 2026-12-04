@@ -79,7 +79,7 @@ server/src/
 
 ## Changes
 
-**2.0.0**: first public release.
+**1.0.0**: first public release.
 
 ## License
 
