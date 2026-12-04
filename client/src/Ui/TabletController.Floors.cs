@@ -83,6 +83,7 @@ namespace FieldTablet
                 Remember(key, drawing);
                 _here = drawing;
                 _floorWork = true;
+                Plugin.Log.LogInfo($"Inside a building ({ceiling - feet.y:0.0} m ceiling): loading or drawing this floor.");
                 StartRoutine(Guarded(LoadOrDrawFloor(key, drawing), drawing));
             }
             catch (Exception ex)
@@ -95,10 +96,21 @@ namespace FieldTablet
         private static bool UnderRoof(Vector3 feet, out float ceiling)
         {
             ceiling = 0f;
-            if (!Physics.Raycast(feet + Vector3.up * 1.2f, Vector3.up, out RaycastHit hit, 25f, MapBuilder.GroundRayMask(), QueryTriggerInteraction.Ignore))
+            RaycastHit hit;
+            bool hitSomething;
+            // Many roofs are one-sided meshes facing up, so a ray from below passes through them unless back faces
+            // count. Turn that on for this one ray only and put it back straight away.
+            bool backfaces = Physics.queriesHitBackfaces;
+            try
             {
-                return false;
+                Physics.queriesHitBackfaces = true;
+                hitSomething = Physics.Raycast(feet + Vector3.up * 1.2f, Vector3.up, out hit, 40f, MapBuilder.GroundRayMask(), QueryTriggerInteraction.Ignore);
             }
+            finally
+            {
+                Physics.queriesHitBackfaces = backfaces;
+            }
+            if (!hitSomething) return false;
             var collider = hit.collider;
             if (collider == null || collider is TerrainCollider) return false;
             if (Surface.IsVegetation(SurfaceProbe.NameChain(collider))) return false;
@@ -118,6 +130,7 @@ namespace FieldTablet
                 drawing.Destroy();
                 Remember(key, saved);
                 if (ReferenceEquals(_here, drawing)) _here = saved;
+                Plugin.Log.LogInfo("Saved floor loaded.");
                 yield break;
             }
 

@@ -352,7 +352,8 @@ namespace FieldTablet
             if (_surface == null) return _surfaceLoading ? "map: loading saved map" : "map: none for " + (_location ?? "?");
             if (_surface.Failed) return "map: failed";
             if (!_surface.Ready) return "map: drawing " + Mathf.RoundToInt(_surface.Progress * 100f) + "%";
-            return "map: ready " + _surface.Width + "x" + _surface.Height + (_floorMode ? ", floor view" : "");
+            return "map: ready " + _surface.Width + "x" + _surface.Height + (_floorMode ? ", floor view" : "")
+                + (_floorsOff ? ", floors off after an error" : !Settings.ShowFloors.Value ? ", floors off in settings" : "");
         }
 
         private void OnEscape()
