@@ -21,7 +21,6 @@ namespace FieldTablet
         internal static ConfigEntry<int> MapResolution;
         internal static ConfigEntry<float> MapBuildMsPerFrame;
         internal static ConfigEntry<bool> CacheMaps;
-        internal static ConfigEntry<bool> ShowFloors;
 
         internal static void Bind(ConfigFile cfg)
         {
@@ -56,9 +55,6 @@ namespace FieldTablet
                 new AcceptableValueRange<float>(0.5f, 12f)));
             CacheMaps = cfg.Bind(map, "Cache maps on disk", true,
                 "Saves the generated map so the next raid on the same map opens instantly (BepInEx/cache/FieldTablet).");
-            ShowFloors = cfg.Bind(map, "Show floors indoors", true,
-                "When you open the tablet inside a building, draws the floor you're on around you (once, then saved) " +
-                "instead of only the roof. Toggle with the Roof / Floor buttons.");
         }
     }
 }

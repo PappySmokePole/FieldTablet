@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -16,8 +15,6 @@ namespace FieldTablet
     /// </summary>
     internal static class MapCache
     {
-        // Players keep their saved maps across updates: only change this if the surface file format itself changes,
-        // and then only surface maps are redrawn (floor drawings live in their own folder with their own version).
         private const int FormatVersion = 3;
 
         private class BoundsFile
@@ -154,17 +151,13 @@ namespace FieldTablet
             });
         }
 
-        /// <summary>
-        /// Removes this location's surface maps from older format versions, and nothing else: other map sizes,
-        /// other locations whose name starts the same (Sandbox, Sandbox_high) and floor drawings are left alone.
-        /// </summary>
+        /// <summary>Removes saved maps of this location from older format versions.</summary>
         private static void DeleteOutdated(string location)
         {
-            var surfaceFile = new Regex("^" + Regex.Escape(location) + @"_\d+_v(\d+)\.(png|json|hgt)$", RegexOptions.IgnoreCase);
+            string current = $"_v{FormatVersion}.";
             foreach (var file in System.IO.Directory.GetFiles(Directory, location + "_*"))
             {
-                var match = surfaceFile.Match(Path.GetFileName(file));
-                if (!match.Success || match.Groups[1].Value == FormatVersion.ToString()) continue;
+                if (Path.GetFileName(file).Contains(current)) continue;
                 try { File.Delete(file); } catch { /* in use or read-only: harmless */ }
             }
         }

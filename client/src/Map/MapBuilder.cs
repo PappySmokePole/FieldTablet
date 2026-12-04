@@ -32,40 +32,23 @@ namespace FieldTablet
             int waterLayer = LayerMask.NameToLayer("Water");
             int waterMask = waterLayer >= 0 ? 1 << waterLayer : 0;
             float startY = map.Ceiling ?? topY;
-            float maxDistance = map.Depth ?? (map.Ceiling.HasValue ? 80f : topY + 400f);
+            float maxDistance = map.Ceiling.HasValue ? 80f : topY + 400f;
             float stepX = map.SizeX / w, stepZ = map.SizeZ / h;
             var sun = MapShader.LightDirection;
             var probe = new SurfaceProbe { CollectCanopies = !map.Ceiling.HasValue };
             var watch = new Stopwatch();
-            bool[] covered = map.Cover != null ? CoveredPixels(map, startY) : null;
-            var wallBox = new Vector3(stepX * 0.5f, 0.05f, stepZ * 0.5f);
 
             int i = 0;
             while (i < total)
             {
                 watch.Restart();
-                float budgetMs = Mathf.Max(0.5f, Mathf.Min(Settings.MapBuildMsPerFrame.Value, map.BudgetCapMs));
+                float budgetMs = Mathf.Max(0.5f, Settings.MapBuildMsPerFrame.Value);
                 while (i < total && watch.Elapsed.TotalMilliseconds < budgetMs)
                 {
                     int end = Mathf.Min(total, i + RaysPerCheck);
                     for (; i < end; i++)
                     {
                         var origin = new Vector3(map.MinX + (i % w + 0.5f) * stepX, startY, map.MinZ + (i / w + 0.5f) * stepZ);
-                        if (covered != null)
-                        {
-                            if (!covered[i])
-                            {
-                                heights[i] = float.NaN; // outdoors: the normal map shows here
-                                continue;
-                            }
-                            if (Physics.CheckBox(origin, wallBox, Quaternion.identity, mask, QueryTriggerInteraction.Ignore))
-                            {
-                                heights[i] = startY; // a wall (or a tall rack) passes through this height
-                                light[i] = 200;
-                                surfaces[i] = MapShader.PlanWall;
-                                continue;
-                            }
-                        }
                         if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, maxDistance, mask, QueryTriggerInteraction.Ignore))
                         {
                             heights[i] = float.NaN;
@@ -108,21 +91,9 @@ namespace FieldTablet
 
             Color32[] pixels = null;
             Exception shadeError = null;
-            bool transparent = map.Transparent;
-            bool plan = map.Cover != null;
-            float planTop = startY;
             var shading = Task.Run(() =>
             {
-                try
-                {
-                    pixels = plan
-                        ? MapShader.ShadePlan(w, h, heights, surfaces, planTop)
-                        : MapShader.Shade(w, h, map.SizeX, map.SizeZ, heights, light, surfaces, canopies);
-                    if (transparent)
-                    {
-                        for (int p = 0; p < pixels.Length; p++) if (float.IsNaN(heights[p])) pixels[p] = default;
-                    }
-                }
+                try { pixels = MapShader.Shade(w, h, map.SizeX, map.SizeZ, heights, light, surfaces, canopies); }
                 catch (Exception ex) { shadeError = ex; }
             });
             while (!shading.IsCompleted) yield return null;
@@ -141,41 +112,17 @@ namespace FieldTablet
             map.Ready = true;
             Plugin.Log.LogInfo($"Map drawn ({w}x{h}, {canopies.Count} trees; texture upload {upload.ElapsedMilliseconds} ms).");
 
-            var onDrawn = map.OnDrawn;
-            map.OnDrawn = null;
-            onDrawn?.Invoke(pixels);
-
             if (cacheLocation != null && !map.Ceiling.HasValue)
             {
                 MapCache.SaveInBackground(cacheLocation, cacheResolution, map, pixels, topY);
             }
         }
 
-        /// <summary>Pixels whose normal-map height is above the start height: under a roof at this height.</summary>
-        private static bool[] CoveredPixels(MapData map, float startY)
-        {
-            var cover = map.Cover;
-            var covered = new bool[map.Width * map.Height];
-            if (cover.Heights == null || cover.Width <= 0 || cover.Height <= 0) return covered;
-            float stepX = map.SizeX / map.Width, stepZ = map.SizeZ / map.Height;
-            for (int i = 0; i < covered.Length; i++)
-            {
-                float x = map.MinX + (i % map.Width + 0.5f) * stepX;
-                float z = map.MinZ + (i / map.Width + 0.5f) * stepZ;
-                int cx = (int)((x - cover.MinX) / cover.SizeX * cover.Width);
-                int cz = (int)((z - cover.MinZ) / cover.SizeZ * cover.Height);
-                if (cx < 0 || cz < 0 || cx >= cover.Width || cz >= cover.Height) continue;
-                float top = cover.Heights[cz * cover.Width + cx];
-                covered[i] = !float.IsNaN(top) && top > startY + 0.3f;
-            }
-            return covered;
-        }
-
         private static bool IsWaterCandidate(byte s) =>
             s == Surface.Grass || s == Surface.Dirt || s == Surface.Rock || s == Surface.Water;
 
         /// <summary>Layers that count as ground or walls for the map (not foliage triggers, players, etc.).</summary>
-        internal static int GroundRayMask()
+        private static int GroundRayMask()
         {
             int mask = 0;
             foreach (var name in new[] { "HighPolyCollider", "LowPolyCollider", "Terrain", "TerrainLowPoly" })

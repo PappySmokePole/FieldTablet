@@ -25,7 +25,7 @@ namespace FieldTablet
     {
         public const string Guid = "com.pappysmokepole.fieldtablet";
         public const string Name = "PappySmokePole-FieldTablet";
-        public const string Version = "1.1.0";
+        public const string Version = "1.0.0";
 
         internal static ManualLogSource Log;
 

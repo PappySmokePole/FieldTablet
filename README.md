@@ -6,8 +6,7 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 ![Field Tablet map on Woods](docs/map-overview.png)
 
 - **Map** drawn from the level itself the first time you play a map (a few seconds, shown as a progress bar),
-  then saved, so later raids open it instantly. Labs and Factory also get a per-floor view, and inside any other
-  building the tablet draws the floor you're on around you (once, then saved) so you see rooms and walls, not the roof.
+  then saved, so later raids open it instantly. Labs and Factory also get a per-floor view.
 - **Tasks**: your started tasks for this map, with pins where objectives and quest items are. Works with
   quest zones added by other mods. Objectives you complete in raid tick off.
 - **Extracts** you can use (PMC or Scav), **airdrop** crates (orange), **teammates** (Fika) with their facing.
@@ -38,7 +37,7 @@ runs the SPT server. A Fika headless client does not need it.
 | Click a pin | details, and a button to put a waypoint on it |
 | Right-click or double-click the map | menu: set waypoint, set team waypoint, named team marker |
 | Right-click your own waypoint or marker | remove it |
-| Toolbar | *Waypoint* and *Team marker* tools, *Center on me*, *Follow*, zoom, *Surface / This floor* on Labs and Factory, *Roof / Floor* inside buildings |
+| Toolbar | *Waypoint* and *Team marker* tools, *Center on me*, *Follow*, zoom, and *Surface / This floor* on indoor maps |
 | `Esc` | close the menu, popup or tablet |
 
 All settings are in the BepInEx F12 menu under **PappySmokePole-FieldTablet**.
@@ -81,10 +80,6 @@ server/src/
 ```
 
 ## Changes
-
-**1.1.0**: inside buildings the map shows the floor you're on (drawn once per area and floor, then saved in
-`BepInEx\cache\FieldTablet\floors`). Saved maps from 1.0.0 are kept. The log now says when a raid ends and what the
-map was doing when the tablet opened.
 
 **1.0.0**: first public release.
 

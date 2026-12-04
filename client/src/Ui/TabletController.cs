@@ -148,7 +148,6 @@ namespace FieldTablet
                 _quests.RefreshIfChanged(_world);
             }
             if (_open && _floorMode) UpdateFloorMap();
-            if (_open && !_floorMode) UpdateHereFloor();
             if (_toasts.Count > 0) _toasts.RemoveAll(toast => Time.time > toast.Until);
 
             RebuildPinsIfChanged();
@@ -265,7 +264,6 @@ namespace FieldTablet
         private void EndRaid()
         {
             if (_world == null && !_raidReady) return;
-            bool hadWorld = !ReferenceEquals(_world, null); // a destroyed world still counts: that's a raid ending
             if (_open) SetOpen(false);
             InputBlockPatch.Active = false;
             _unblockInputFrame = -1;
@@ -284,7 +282,6 @@ namespace FieldTablet
             _floor = null;
             _floorMode = _indoorMap = false;
             _surfaceLoading = false;
-            ClearFloors();
 
             _quests.Clear();
             _questRequest = null;
@@ -306,7 +303,7 @@ namespace FieldTablet
             _location = null;
             _pinsDirty = true;
             RebuildPinsIfChanged();
-            if (hadWorld) Plugin.Log.LogInfo("Raid ended, tablet data cleared.");
+            if (_world != null) Plugin.Log.LogInfo("Raid ended, tablet data cleared.");
         }
 
         public void Shutdown()
@@ -342,18 +339,8 @@ namespace FieldTablet
                 GUIUtility.keyboardControl = 0;
                 _unblockInputFrame = Time.frameCount + 2;
             }
-            Plugin.Log.LogInfo(open ? "Tablet opened (" + MapState() + ")." : "Tablet closed.");
+            Plugin.Log.LogInfo(open ? "Tablet opened." : "Tablet closed.");
             TabletApi.RaiseOpenChanged(open);
-        }
-
-        /// <summary>One line for the log, so a bug report shows what the map was doing.</summary>
-        private string MapState()
-        {
-            if (_surface == null) return _surfaceLoading ? "map: loading saved map" : "map: none for " + (_location ?? "?");
-            if (_surface.Failed) return "map: failed";
-            if (!_surface.Ready) return "map: drawing " + Mathf.RoundToInt(_surface.Progress * 100f) + "%";
-            return "map: ready " + _surface.Width + "x" + _surface.Height + (_floorMode ? ", floor view" : "")
-                + (_floorsOff ? ", floors off after an error" : !Settings.ShowFloors.Value ? ", floors off in settings" : "");
         }
 
         private void OnEscape()

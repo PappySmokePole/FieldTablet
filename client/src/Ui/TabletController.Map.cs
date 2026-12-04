@@ -161,10 +161,7 @@ namespace FieldTablet
         {
             float x = _camX + (screen.x - view.width / 2f) / _ppm;
             float z = _camZ - (screen.y - view.height / 2f) / _ppm;
-            var flat = new Vector3(x, 0f, z);
-            float y;
-            if (map != null && !_floorMode && ShowingFloor && _here.TryHeightAt(_here.WorldToUv(flat), out float floorY)) y = floorY;
-            else y = map != null ? map.HeightAt(map.WorldToUv(flat)) : _me.Position.y;
+            float y = map != null ? map.HeightAt(map.WorldToUv(new Vector3(x, 0f, z))) : _me.Position.y;
             return new Vector3(x, y, z);
         }
 
@@ -376,7 +373,6 @@ namespace FieldTablet
                     if (mapReady)
                     {
                         DrawMapTexture(view, map);
-                        if (!_floorMode && ShowingFloor) DrawMapTexture(view, _here);
                         DrawGrid(view, map);
                         DrawPins(view);
                         DrawPlayers(view);
@@ -389,10 +385,6 @@ namespace FieldTablet
                     if (_floorMode && _floor != null && !_floor.Ready && !_floor.Failed)
                     {
                         GUI.Label(new Rect(12f, 12f, 400f, 24f), "Drawing this floor... " + Percent(_floor.Progress), Gfx.Small);
-                    }
-                    else if (!_floorMode && _showFloor && _here != null && !_here.Ready && !_here.Failed)
-                    {
-                        GUI.Label(new Rect(12f, 12f, 400f, 24f), "Drawing the floor you're on... " + Percent(_here.Progress), Gfx.Small);
                     }
                 }
 

@@ -152,13 +152,6 @@ namespace FieldTablet
                     UpdateFloorMap();
                 }
             }
-            else if (_here != null)
-            {
-                // Inside a building on an outdoor map: roof (normal map) or the floor you're on.
-                x += 14f;
-                if (ToolbarButton(ref x, bar, "Roof", !_showFloor, 66f)) _showFloor = false;
-                if (ToolbarButton(ref x, bar, "Floor", _showFloor, 66f)) _showFloor = true;
-            }
             x += 14f;
             var middle = new Vector2(view.width / 2f, view.height / 2f);
             if (ToolbarButton(ref x, bar, "-", false, 34f)) Zoom(view, middle, 1f / 1.4f);
