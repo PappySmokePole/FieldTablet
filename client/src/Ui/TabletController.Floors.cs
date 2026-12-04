@@ -9,16 +9,18 @@ namespace FieldTablet
     /// Floor drawings inside buildings (on every map except Labs and Factory, which have whole-floor maps).
     ///
     /// Only runs while the tablet is open. When you open it, or move to another area or floor while it is open,
-    /// one ray straight up says whether you are under a roof. If you are, the area around you is drawn once at your
-    /// floor height (rays start just under your ceiling), saved to disk and laid over the normal map. Every later
-    /// visit to that area and floor, in this raid or any other, just loads it. Any failure leaves the normal map.
+    /// one ray straight up says whether you are under a roof. If you are, the buildings around you are drawn once at
+    /// your head height (rays start there, under the rafters; walls are what that height is inside of), saved to disk
+    /// and laid over the normal map. Only roofed pixels are drawn, so the outdoors stays the normal map. Every later
+    /// visit at that height, in this raid or any other, just loads it. Any failure leaves the normal map.
     /// </summary>
     internal sealed partial class TabletController
     {
         private const float FloorTileStep = 120f;   // grid the drawings are keyed on
         private const float FloorTileSize = 160f;   // drawn area: tiles overlap so a building on a grid line is whole
         private const int FloorTilePixels = 448;    // about 0.36 m per pixel, ~200k rays
-        private const float FloorHeightStep = 2.5f;
+        private const float FloorHeightStep = 0.5f;  // drawings are keyed on their start height in these steps
+        private const float EyeHeight = 1.6f;        // rays start here above your feet: under rafters, through walls
         private const float FloorBudgetMs = 2f;     // gentler than the first surface draw
         private const int FloorsInMemory = 10;
 
@@ -48,18 +50,24 @@ namespace FieldTablet
                 var feet = _me.Position;
                 int tileX = Mathf.FloorToInt(feet.x / FloorTileStep);
                 int tileZ = Mathf.FloorToInt(feet.z / FloorTileStep);
-                int floor = Mathf.RoundToInt(feet.y / FloorHeightStep);
+                int floor = Mathf.FloorToInt((feet.y + EyeHeight) / FloorHeightStep);
                 long cell = ((long)(tileX & 0xFFFFF) << 40) | ((long)(tileZ & 0xFFFFF) << 20) | (long)(floor & 0xFFFFF);
                 if (cell == _hereCell) return;
                 _hereCell = cell;
 
-                if (!UnderRoof(feet, out float ceiling))
+                if (!UnderRoof(feet, out float ceiling) || ceiling < feet.y + 0.5f)
                 {
                     _here = null;
                     return;
                 }
 
-                string key = FloorCache.Key(_location, tileX, tileZ, floor, FloorTilePixels);
+                // Rays start at about head height (under rafters and trusses), or just under a lower ceiling. The height
+                // is snapped to a 0.5 m step and is part of the key, so a saved drawing is exactly what would be drawn
+                // again, and two buildings in one area only share a drawing when they are drawn at the same height.
+                int level = floor;
+                if (ceiling < level * FloorHeightStep) level = Mathf.FloorToInt(ceiling / FloorHeightStep);
+                float start = level * FloorHeightStep;
+                string key = FloorCache.Key(_location, tileX, tileZ, level, FloorTilePixels);
                 if (_floors.TryGetValue(key, out var known))
                 {
                     _here = known.Failed ? null : known;
@@ -75,15 +83,16 @@ namespace FieldTablet
                     SizeZ = FloorTileSize,
                     Width = FloorTilePixels,
                     Height = FloorTilePixels,
-                    Ceiling = ceiling,
-                    Depth = ceiling - feet.y + 5f, // your floor and a little below (stairwells), not the ground far down
+                    Ceiling = start,
+                    Depth = start - feet.y + 5f, // your floor and a little below (stairwells), not the ground far down
+                    Cover = _surface,
                     BudgetCapMs = FloorBudgetMs,
                     Transparent = true,
                 };
                 Remember(key, drawing);
                 _here = drawing;
                 _floorWork = true;
-                Plugin.Log.LogInfo($"Inside a building ({ceiling - feet.y:0.0} m ceiling): loading or drawing this floor.");
+                Plugin.Log.LogInfo($"Inside a building ({ceiling - feet.y:0.0} m ceiling, drawing from {start - feet.y:0.0} m): loading or drawing this floor.");
                 StartRoutine(Guarded(LoadOrDrawFloor(key, drawing), drawing));
             }
             catch (Exception ex)

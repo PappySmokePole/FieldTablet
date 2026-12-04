@@ -15,7 +15,7 @@ namespace FieldTablet
     /// </summary>
     internal static class FloorCache
     {
-        private const int FormatVersion = 1;
+        private const int FormatVersion = 2;
         private const int Magic = 0x46544C46; // "FLTF"
         private const ushort NoGround = ushort.MaxValue;
 

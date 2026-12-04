@@ -22,6 +22,13 @@ namespace FieldTablet
         /// <summary>Pixels with no ground under them stay see-through (floor drawings over the normal map).</summary>
         public bool Transparent;
 
+        /// <summary>
+        /// Floor drawings: the normal map underneath. Only pixels with a roof above the start height (the normal
+        /// map is higher there) are drawn, so the drawing covers buildings and leaves the outdoors to the normal map.
+        /// Rays start below walls' tops, so wall pixels are found by checking what the start point is inside.
+        /// </summary>
+        public MapData Cover;
+
         /// <summary>Called once with the finished pixels, so the drawing can be saved.</summary>
         public System.Action<Color32[]> OnDrawn;
 

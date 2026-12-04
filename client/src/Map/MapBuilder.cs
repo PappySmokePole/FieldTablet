@@ -37,6 +37,8 @@ namespace FieldTablet
             var sun = MapShader.LightDirection;
             var probe = new SurfaceProbe { CollectCanopies = !map.Ceiling.HasValue };
             var watch = new Stopwatch();
+            bool[] covered = map.Cover != null ? CoveredPixels(map, startY) : null;
+            var wallBox = new Vector3(stepX * 0.5f, 0.05f, stepZ * 0.5f);
 
             int i = 0;
             while (i < total)
@@ -49,6 +51,21 @@ namespace FieldTablet
                     for (; i < end; i++)
                     {
                         var origin = new Vector3(map.MinX + (i % w + 0.5f) * stepX, startY, map.MinZ + (i / w + 0.5f) * stepZ);
+                        if (covered != null)
+                        {
+                            if (!covered[i])
+                            {
+                                heights[i] = float.NaN; // outdoors: the normal map shows here
+                                continue;
+                            }
+                            if (Physics.CheckBox(origin, wallBox, Quaternion.identity, mask, QueryTriggerInteraction.Ignore))
+                            {
+                                heights[i] = startY; // a wall (or a tall rack) passes through this height
+                                light[i] = 200;
+                                surfaces[i] = Surface.Structure;
+                                continue;
+                            }
+                        }
                         if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, maxDistance, mask, QueryTriggerInteraction.Ignore))
                         {
                             heights[i] = float.NaN;
@@ -128,6 +145,26 @@ namespace FieldTablet
             {
                 MapCache.SaveInBackground(cacheLocation, cacheResolution, map, pixels, topY);
             }
+        }
+
+        /// <summary>Pixels whose normal-map height is above the start height: under a roof at this height.</summary>
+        private static bool[] CoveredPixels(MapData map, float startY)
+        {
+            var cover = map.Cover;
+            var covered = new bool[map.Width * map.Height];
+            if (cover.Heights == null || cover.Width <= 0 || cover.Height <= 0) return covered;
+            float stepX = map.SizeX / map.Width, stepZ = map.SizeZ / map.Height;
+            for (int i = 0; i < covered.Length; i++)
+            {
+                float x = map.MinX + (i % map.Width + 0.5f) * stepX;
+                float z = map.MinZ + (i / map.Width + 0.5f) * stepZ;
+                int cx = (int)((x - cover.MinX) / cover.SizeX * cover.Width);
+                int cz = (int)((z - cover.MinZ) / cover.SizeZ * cover.Height);
+                if (cx < 0 || cz < 0 || cx >= cover.Width || cz >= cover.Height) continue;
+                float top = cover.Heights[cz * cover.Width + cx];
+                covered[i] = !float.IsNaN(top) && top > startY + 0.3f;
+            }
+            return covered;
         }
 
         private static bool IsWaterCandidate(byte s) =>
