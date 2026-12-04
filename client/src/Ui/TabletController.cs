@@ -1,0 +1,545 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Comfort.Common;
+using EFT;
+using UnityEngine;
+
+namespace FieldTablet
+{
+    /// <summary>
+    /// Runs the tablet: follows the raid (start/end), owns the raid data, and decides when the GUI needs to run.
+    /// Drawing lives in the other TabletController.*.cs files.
+    /// </summary>
+    internal sealed partial class TabletController
+    {
+        private readonly MonoBehaviour _host;        // runs coroutines (always enabled)
+        private readonly TabletOverlay _overlay;     // OnGUI, enabled only when needed
+
+        // Raid
+        private GameWorld _world;
+        private Player _me;
+        private string _location;
+        private float _worldSeenAt;
+        private bool _raidReady;
+        private bool _loggedNoPlayer;
+
+        // Raid data
+        private readonly QuestTracker _quests = new QuestTracker();
+        private readonly TeamMarkers _markers = new TeamMarkers();
+        private readonly Extracts _extracts = new Extracts();
+        private readonly List<Waypoint> _waypoints = new List<Waypoint>();
+        private readonly List<AirdropInfo> _airdrops = new List<AirdropInfo>();
+        private readonly List<Player> _teammates = new List<Player>();
+        private readonly List<Player> _playerScratch = new List<Player>();
+        private ServerApi.Request<QuestListResponse> _questRequest;
+        private int _questTries;
+        private float _nextQuestTry;
+        private int _nextWaypointNumber = 1;
+        private int _waypointVersion;
+        private int _airdropVersion;
+        private float _nextSlowRefresh;
+        private float _nextQuestRefresh;
+
+        // Maps
+        private MapData _surface;
+        private bool _surfaceLoading;
+        private float _topY;
+        private bool _indoorMap;           // Labs, Factory: offer per-floor maps
+        private bool _floorMode;
+        private MapData _floor;
+        private readonly Dictionary<int, MapData> _floorCache = new Dictionary<int, MapData>();
+        private readonly List<Coroutine> _running = new List<Coroutine>();
+        private bool _floorBuilding;
+
+        // Tablet state
+        private bool _open;
+        private int _unblockInputFrame = -1;
+        private readonly List<Toast> _toasts = new List<Toast>();
+
+        private sealed class Toast
+        {
+            public string Text;
+            public Color Color;
+            public float Until;
+            public float Width = -1f; // measured the first time it is drawn
+        }
+
+        public TabletController(MonoBehaviour host, TabletOverlay overlay)
+        {
+            _host = host;
+            _overlay = overlay;
+            _markers.OnTeammateMarker = m =>
+                ShowToast($"{m.ownerName}: {MarkerKinds.NameOf(m.kind)} - {m.name}", MarkerKinds.ColorOf(m.kind));
+            TabletApi.Attach(this);
+        }
+
+        public bool IsOpen => _open;
+        private string MyId => _me?.ProfileId ?? "";
+        private string MyName => _me?.Profile?.Nickname ?? "Player";
+        private MapData ActiveMap => _floorMode && _floor != null && _floor.Ready ? _floor : _surface;
+
+        // ---------- per frame ----------
+
+        public void Update()
+        {
+            try
+            {
+                Tick();
+            }
+            catch (Exception ex)
+            {
+                LogErrorThrottled(ex);
+            }
+            _overlay.enabled = NeedsGui();
+        }
+
+        private void Tick()
+        {
+            // Give the game back its input two frames after closing, so the closing key press doesn't leak into it.
+            if (_unblockInputFrame >= 0 && Time.frameCount >= _unblockInputFrame)
+            {
+                _unblockInputFrame = -1;
+                if (!_open) InputBlockPatch.Active = false;
+            }
+
+            var world = CurrentWorld();
+            // ReferenceEquals, not ==: a destroyed world compares equal to null in Unity, which used to hide raid ends.
+            if (!ReferenceEquals(world, _world))
+            {
+                EndRaid();
+                _world = world;
+                if (world != null) OnWorldFound();
+            }
+            if (_world == null) return;
+
+            _me = FindMe(_world);
+            if (_me == null)
+            {
+                if (!_loggedNoPlayer && Time.time - _worldSeenAt > 20f)
+                {
+                    _loggedNoPlayer = true;
+                    Plugin.Log.LogWarning($"Still can't find your player 20 s into the raid (players: {_world.AllAlivePlayersList?.Count ?? 0}).");
+                }
+                return;
+            }
+            if (!_raidReady) StartRaid();
+
+            bool alive = _me.HealthController != null && _me.HealthController.IsAlive;
+            if (!alive && _open) SetOpen(false);
+            if (alive && !(_open && _draftActive) && TogglePressed()) SetOpen(!_open);
+            if (_open && Input.GetKeyDown(KeyCode.Escape)) OnEscape();
+
+            PumpQuests();
+            _markers.Update(SyncInterval());
+
+            if (Time.time >= _nextSlowRefresh)
+            {
+                // Once a second: things that move or change on their own.
+                _nextSlowRefresh = Time.time + 1f;
+                _extracts.RefreshIfChanged();
+                RefreshAirdrops();
+                RefreshTeammates();
+            }
+            if (_open && Time.time >= _nextQuestRefresh)
+            {
+                // Quest loot can be picked up and mods can add zones late; both are cheap to check.
+                _nextQuestRefresh = Time.time + 2f;
+                _quests.RefreshIfChanged(_world);
+            }
+            if (_open && _floorMode) UpdateFloorMap();
+            if (_toasts.Count > 0) _toasts.RemoveAll(toast => Time.time > toast.Until);
+
+            RebuildPinsIfChanged();
+        }
+
+        private bool NeedsGui()
+        {
+            if (_world == null || !_raidReady || _me == null) return false;
+            if (_open || _toasts.Count > 0) return true;
+            return Settings.ShowWorldMarkers.Value && _worldMarks.Count > 0;
+        }
+
+        private static GameWorld CurrentWorld()
+        {
+            if (!Singleton<GameWorld>.Instantiated) return null;
+            var world = Singleton<GameWorld>.Instance;
+            if (world == null || world is HideoutGameWorld) return null;
+            return world;
+        }
+
+        private static Player FindMe(GameWorld world)
+        {
+            var main = world.MainPlayer;
+            if (main != null && main.IsYourPlayer) return main;
+            var players = world.AllAlivePlayersList;
+            if (players != null)
+            {
+                foreach (var p in players)
+                {
+                    if (p != null && p.IsYourPlayer) return p;
+                }
+            }
+            return main;
+        }
+
+        private static bool TogglePressed()
+        {
+            var shortcut = Settings.ToggleKey.Value;
+            if (shortcut.IsDown()) return true;
+            // IsDown fails while other keys are held (e.g. walking); a plain key should still work then.
+            return shortcut.Modifiers is ICollection<KeyCode> modifiers && modifiers.Count == 0 && Input.GetKeyDown(shortcut.MainKey);
+        }
+
+        private float SyncInterval()
+        {
+            if (_open) return Mathf.Max(1f, Settings.SyncSeconds.Value);
+            // Closed: only needed to hear about teammates' new markers.
+            return _teammates.Count > 0 ? 15f : 60f;
+        }
+
+        // ---------- raid start / end ----------
+
+        /// <summary>Raid is loading: do the one-time scene work now, while the loading screen hides any hitch.</summary>
+        private void OnWorldFound()
+        {
+            _worldSeenAt = Time.time;
+            _loggedNoPlayer = false;
+            Gfx.Ensure();
+            ZoneIndex.Clear();
+            ZoneIndex.Scan();
+            Plugin.Log.LogInfo($"Raid world found ({_world.GetType().Name}).");
+        }
+
+        private void StartRaid()
+        {
+            _raidReady = true;
+            _location = _world.LocationId ?? "unknown";
+            _locationName = LocationName(_location);
+            Plugin.Log.LogInfo($"Raid on {_location}, you are {MyName}.");
+
+            // Zones weren't loaded yet when the world appeared (rare): scan once more now.
+            if (ZoneIndex.Version <= 1) ZoneIndex.Scan();
+
+            string lower = _location.ToLowerInvariant();
+            _indoorMap = lower == "laboratory" || lower.StartsWith("factory4") || lower == "labyrinth";
+            _floorMode = _indoorMap;
+
+            _surfaceLoading = true;
+            string loadingFor = _location;
+            StartRoutine(MapCache.Load(_location, Settings.MapResolution.Value, cached =>
+            {
+                _surfaceLoading = false;
+                if (loadingFor != _location)
+                {
+                    cached?.Destroy(); // raid ended while loading
+                }
+                else if (cached != null)
+                {
+                    _surface = cached;
+                    _pinsDirty = true;
+                }
+                else
+                {
+                    BuildSurface();
+                }
+            }));
+
+            _extracts.Start(_world, _me);
+            _markers.Start(RaidKey(), _location, MyId);
+            _questRequest = ServerApi.Quests(_location);
+            _questTries = 1;
+            _nextSlowRefresh = 0f;
+            _pinsDirty = true;
+        }
+
+        private string RaidKey()
+        {
+            // Everyone in one Fika raid sends the same key, so they share one marker list on the server.
+            string id = FikaBridge.RaidServerId();
+            if (string.IsNullOrEmpty(id)) id = string.IsNullOrEmpty(MyId) ? "solo" : MyId;
+            return id + ":" + _location;
+        }
+
+        private void EndRaid()
+        {
+            if (_world == null && !_raidReady) return;
+            if (_open) SetOpen(false);
+            InputBlockPatch.Active = false;
+            _unblockInputFrame = -1;
+
+            foreach (var routine in _running)
+            {
+                if (routine != null) _host.StopCoroutine(routine);
+            }
+            _running.Clear();
+            _floorBuilding = false;
+
+            _surface?.Destroy();
+            _surface = null;
+            foreach (var floor in _floorCache.Values) floor.Destroy();
+            _floorCache.Clear();
+            _floor = null;
+            _floorMode = _indoorMap = false;
+            _surfaceLoading = false;
+
+            _quests.Clear();
+            _questRequest = null;
+            _markers.Clear();
+            _extracts.Stop();
+            _waypoints.Clear();
+            _nextWaypointNumber = 1;
+            _waypointVersion++;
+            Airdrops.Clear();
+            _airdrops.Clear();
+            _teammates.Clear();
+            ZoneIndex.Clear();
+            _toasts.Clear();
+            _mateInfo.Clear();
+            ResetView();
+
+            _raidReady = false;
+            _me = null;
+            _location = null;
+            _pinsDirty = true;
+            RebuildPinsIfChanged();
+            if (_world != null) Plugin.Log.LogInfo("Raid ended, tablet data cleared.");
+        }
+
+        public void Shutdown()
+        {
+            InputBlockPatch.Active = false;
+        }
+
+        private void StartRoutine(IEnumerator routine) => _running.Add(_host.StartCoroutine(routine));
+
+        // ---------- open / close ----------
+
+        private void SetOpen(bool open)
+        {
+            if (open == _open) return;
+            _open = open;
+            if (open)
+            {
+                _unblockInputFrame = -1;
+                if (Settings.BlockInputWhileOpen.Value) InputBlockPatch.Active = true;
+                _closeHint = "[" + Settings.ToggleKey.Value + "] or [Esc] to close";
+                _quests.RefreshProgress(_me);
+                _quests.RefreshIfChanged(_world);
+                _extracts.LoadIfNeeded();
+                _extracts.RefreshIfChanged();
+                _markers.SyncSoon();
+                CenterOn(_me.Position);
+                _pulseUntil = Time.time + 2.5f;
+                if (_floorMode) UpdateFloorMap();
+            }
+            else
+            {
+                CloseMenus();
+                GUIUtility.keyboardControl = 0;
+                _unblockInputFrame = Time.frameCount + 2;
+            }
+            Plugin.Log.LogInfo(open ? "Tablet opened." : "Tablet closed.");
+            TabletApi.RaiseOpenChanged(open);
+        }
+
+        private void OnEscape()
+        {
+            if (_contextMenuOpen) _contextMenuOpen = false;
+            else if (_draftActive) _draftActive = false;
+            else if (_selected != null) _selected = null;
+            else SetOpen(false);
+        }
+
+        // ---------- data refresh ----------
+
+        private void PumpQuests()
+        {
+            if (_questRequest == null)
+            {
+                // Retry a failed load a few times (server busy, mod restarting...).
+                if (!_quests.Loaded && _questTries > 0 && _questTries < 4 && Time.time >= _nextQuestTry)
+                {
+                    _questRequest = ServerApi.Quests(_location);
+                    _questTries++;
+                }
+                return;
+            }
+            if (!_questRequest.IsDone) return;
+
+            var response = _questRequest.Result(out string error);
+            _questRequest = null;
+            if (response == null)
+            {
+                _quests.Error = error;
+                _nextQuestTry = Time.time + 10f;
+                Plugin.Log.LogWarning("Could not load tasks: " + error);
+                return;
+            }
+            _quests.Error = null;
+            _quests.SetQuests(response, _world);
+            _quests.RefreshProgress(_me);
+            _taskListVersion = -1;
+            Plugin.Log.LogInfo($"{response.quests.Count} started tasks for {_location}.");
+        }
+
+        private void RefreshAirdrops()
+        {
+            if (!Settings.ShowAirdrops.Value)
+            {
+                if (_airdrops.Count > 0) { _airdrops.Clear(); _airdropVersion++; }
+                return;
+            }
+            int before = _airdrops.Count;
+            Vector3 firstBefore = before > 0 ? _airdrops[0].Position : default;
+            Airdrops.Collect(_airdrops);
+            // Crates move while falling; only redo pins when that's visible on the map (more than a metre).
+            if (_airdrops.Count != before || (before > 0 && (_airdrops[0].Position - firstBefore).sqrMagnitude > 1f) || AnyFalling())
+            {
+                _airdropVersion++;
+            }
+        }
+
+        private bool AnyFalling()
+        {
+            foreach (var drop in _airdrops) if (drop.Falling) return true;
+            return false;
+        }
+
+        private void RefreshTeammates()
+        {
+            _teammates.Clear();
+            if (FikaBridge.TryGetHumans(_playerScratch))
+            {
+                foreach (var p in _playerScratch)
+                {
+                    if (p != null && p != _me && !p.IsYourPlayer && p.HealthController != null && p.HealthController.IsAlive)
+                    {
+                        _teammates.Add(p);
+                    }
+                }
+                return;
+            }
+            var players = _world.AllAlivePlayersList;
+            if (players == null) return;
+            foreach (var p in players)
+            {
+                if (p != null && p != _me && !p.IsYourPlayer && !p.IsAI) _teammates.Add(p);
+            }
+        }
+
+        // ---------- floor maps (Labs, Factory) ----------
+
+        private const float FloorBucket = 2.5f;
+
+        /// <summary>Shows the map for the floor you're on, drawing it the first time you visit that floor this raid.</summary>
+        private void UpdateFloorMap()
+        {
+            if (_surface == null || !_surface.Ready || _me == null) return;
+            float ceiling = _me.Position.y + 2.2f;
+            int bucket = Mathf.RoundToInt(ceiling / FloorBucket);
+            if (_floorCache.TryGetValue(bucket, out var cached))
+            {
+                if (_floor != cached)
+                {
+                    _floor = cached;
+                    _pinsDirty = true;
+                }
+                return;
+            }
+            if (_floorBuilding) return;
+
+            // Keep a handful of floors per raid; drop the oldest beyond that.
+            if (_floorCache.Count >= 6)
+            {
+                foreach (var key in _floorCache.Keys)
+                {
+                    if (_floorCache[key] == _floor) continue;
+                    _floorCache[key].Destroy();
+                    _floorCache.Remove(key);
+                    break;
+                }
+            }
+
+            int resolution = Mathf.Min(Settings.MapResolution.Value, 1024);
+            var floor = NewMapData(_surface.MinX, _surface.MinZ, _surface.SizeX, _surface.SizeZ, resolution);
+            floor.Ceiling = bucket * FloorBucket;
+            _floorCache[bucket] = floor;
+            _floor = floor;
+            _floorBuilding = true;
+            StartRoutine(BuildThenFlag(MapBuilder.Build(floor, _topY, null, resolution)));
+        }
+
+        private IEnumerator BuildThenFlag(IEnumerator build)
+        {
+            while (build.MoveNext()) yield return build.Current;
+            _floorBuilding = false;
+            _pinsDirty = true;
+        }
+
+        private void BuildSurface()
+        {
+            if (!MapBounds.Compute(_world, out float minX, out float minZ, out float maxX, out float maxZ, out _topY))
+            {
+                Plugin.Log.LogWarning("Could not work out the map area for " + _location);
+                return;
+            }
+            int resolution = Settings.MapResolution.Value;
+            _surface = NewMapData(minX, minZ, maxX - minX, maxZ - minZ, resolution);
+            Plugin.Log.LogInfo($"Drawing {_location} map {_surface.Width}x{_surface.Height} over {_surface.SizeX:0}x{_surface.SizeZ:0} m (first time only).");
+            StartRoutine(BuildThenFlag(MapBuilder.Build(_surface, _topY, _location, resolution)));
+        }
+
+        private static MapData NewMapData(float minX, float minZ, float sizeX, float sizeZ, int resolution)
+        {
+            int width = sizeX >= sizeZ ? resolution : Mathf.Max(64, Mathf.RoundToInt(resolution * sizeX / sizeZ));
+            int height = sizeZ >= sizeX ? resolution : Mathf.Max(64, Mathf.RoundToInt(resolution * sizeZ / sizeX));
+            return new MapData { MinX = minX, MinZ = minZ, SizeX = sizeX, SizeZ = sizeZ, Width = width, Height = height };
+        }
+
+        // ---------- waypoints, markers, messages ----------
+
+        private void AddWaypoint(Vector3 position)
+        {
+            _waypoints.Add(new Waypoint(_nextWaypointNumber++, position));
+            _waypointVersion++;
+        }
+
+        private void RemoveWaypoint(Waypoint waypoint)
+        {
+            _waypoints.Remove(waypoint);
+            if (_selected == waypoint) _selected = null;
+            _waypointVersion++;
+        }
+
+        private void ClearWaypoints()
+        {
+            _waypoints.Clear();
+            _nextWaypointNumber = 1;
+            if (_selected is Waypoint) _selected = null;
+            _waypointVersion++;
+        }
+
+        private void RemoveMarker(SharedMarker marker)
+        {
+            _markers.Remove(marker);
+            if (_selected == marker) _selected = null;
+        }
+
+        public void ShowToast(string text, Color color)
+        {
+            _toasts.Add(new Toast { Text = text, Color = color, Until = Time.time + 6f });
+            if (_toasts.Count > 4) _toasts.RemoveAt(0);
+        }
+
+        // ---------- errors ----------
+
+        private int _lastErrorFrame = -1000;
+
+        private void LogErrorThrottled(Exception ex)
+        {
+            if (Time.frameCount - _lastErrorFrame > 600) Plugin.Log.LogError("Field Tablet: " + ex);
+            _lastErrorFrame = Time.frameCount;
+        }
+    }
+}

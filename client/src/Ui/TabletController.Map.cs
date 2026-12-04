@@ -1,0 +1,764 @@
+using System.Collections.Generic;
+using EFT;
+using UnityEngine;
+
+namespace FieldTablet
+{
+    /// <summary>
+    /// The map view: camera, pins, mouse input and the right-click menu.
+    ///
+    /// Pins for things that don't move on their own (task objectives, extracts, markers, waypoints, airdrops) are
+    /// built once into <see cref="_pins"/> and only rebuilt when their data changes (each source has a version
+    /// number). Drawing a frame is then just "turn each pin's world position into a screen position and draw it".
+    /// Only you and your teammates are read live every frame, because they move.
+    /// </summary>
+    internal sealed partial class TabletController
+    {
+        private enum MapTool
+        {
+            Move,
+            Waypoint,
+            TeamMarker,
+        }
+
+        private sealed class Pin
+        {
+            public Vector3 World;
+            public float IconLift;      // icon drawn this many pixels above the point (map pins stand on their tip)
+            public Texture2D Icon;
+            public float Size;
+            public Color Color;
+            public bool ItemDot;        // dark dot inside: an item to pick up rather than a place to go
+            public string Label;
+            public Color LabelColor;
+            public float LabelOffset;   // label centre below (+) or above (-) the point, in pixels
+            public float LabelMinZoom;  // label only shows at this zoom (pixels per metre) or closer
+            public float HitRadius;
+            public object Target;       // what a click selects
+            public string Tooltip;
+            public bool TooltipDistance;
+        }
+
+        private sealed class WorldMark
+        {
+            public Vector3 Position;
+            public Texture2D Icon;
+            public Color Color;
+            public string Label;
+        }
+
+        /// <summary>A task objective pin that was clicked.</summary>
+        private sealed class ObjectiveRef
+        {
+            public QuestInfo Quest;
+            public ObjectiveInfo Objective;
+            public Vector3 Position;
+        }
+
+        /// <summary>An extract or airdrop that was clicked.</summary>
+        private sealed class PlaceRef
+        {
+            public string Name;
+            public string Kind;
+            public Vector3 Position;
+        }
+
+        private const float MaxZoom = 14f;
+        private const float ToolbarHeight = 52f;
+
+        // View
+        private float _camX, _camZ;
+        private float _ppm = 1f; // zoom, in screen pixels per metre
+        private bool _viewInit;
+        private bool _follow;
+        private MapTool _tool;
+        private float _pulseUntil;
+
+        // Pins, rebuilt only when one of these versions changes
+        private readonly List<Pin> _pins = new List<Pin>();
+        private readonly List<WorldMark> _worldMarks = new List<WorldMark>();
+        private bool _pinsDirty = true;
+        private int _pinQuests = -1, _pinExtracts = -1, _pinMarkers = -1, _pinWaypoints = -1, _pinAirdrops = -1, _pinSettings = -1;
+        private string _pinFocusQuest;
+
+        // Selection and popups
+        private object _selected;
+        private string _focusQuest;
+        private bool _draftActive;
+        private Vector3 _draftPos;
+        private string _draftName = "";
+        private int _draftKind;
+        private bool _focusDraft;
+        private bool _contextMenuOpen;
+        private Vector3 _contextPos;
+        private Rect _popupRect;
+
+        // Mouse
+        private bool _mouseDown;
+        private bool _dragging;
+        private int _mouseButton;
+        private Vector2 _mouseDownPos;
+
+        // Hover tooltip (text and size kept until the hovered thing or its distance changes)
+        private object _hoverKey;
+        private int _hoverMeters = -1;
+        private string _hoverText;
+        private Vector2 _hoverSize;
+
+        // ---------- view ----------
+
+        private void CenterOn(Vector3 position)
+        {
+            _camX = position.x;
+            _camZ = position.z;
+            if (!_viewInit && _surface != null)
+            {
+                _ppm = Mathf.Max(0.3f, Mathf.Min(1100f / _surface.SizeX, 860f / _surface.SizeZ) * 2.2f);
+                _viewInit = true;
+            }
+        }
+
+        private void Focus(Vector3 position, object select)
+        {
+            _follow = false;
+            _camX = position.x;
+            _camZ = position.z;
+            _ppm = Mathf.Max(_ppm, 2f);
+            _selected = select;
+            _contextMenuOpen = false;
+            _draftActive = false;
+        }
+
+        private void ResetView()
+        {
+            _viewInit = false;
+            _follow = false;
+            _tool = MapTool.Move;
+            _selected = null;
+            _focusQuest = null;
+            _hoverKey = null;
+            _mouseDown = _dragging = false;
+            CloseMenus();
+            ResetSidebar();
+        }
+
+        private void CloseMenus()
+        {
+            _contextMenuOpen = false;
+            _draftActive = false;
+        }
+
+        /// <summary>Map view size from the last frame the tablet was drawn (for <see cref="TabletApi"/>).</summary>
+        private Rect _lastView;
+
+        public Vector2 WorldToMap(Vector3 world) => W2S(_lastView, world);
+        public float PixelsPerMeter => _ppm;
+
+        private Vector2 W2S(Rect view, Vector3 world) =>
+            new Vector2(view.width / 2f + (world.x - _camX) * _ppm, view.height / 2f - (world.z - _camZ) * _ppm);
+
+        private Vector3 S2W(Rect view, Vector2 screen, MapData map)
+        {
+            float x = _camX + (screen.x - view.width / 2f) / _ppm;
+            float z = _camZ - (screen.y - view.height / 2f) / _ppm;
+            float y = map != null ? map.HeightAt(map.WorldToUv(new Vector3(x, 0f, z))) : _me.Position.y;
+            return new Vector3(x, y, z);
+        }
+
+        private static bool OnScreen(Rect view, Vector2 p, float margin = 20f) =>
+            p.x > -margin && p.y > -margin && p.x < view.width + margin && p.y < view.height + margin;
+
+        private void Zoom(Rect view, Vector2 pivot, float factor)
+        {
+            // Keep the point under the mouse in place while zooming.
+            var before = S2W(view, pivot, null);
+            _ppm = Mathf.Clamp(_ppm * factor, 0.05f, MaxZoom);
+            var after = S2W(view, pivot, null);
+            _camX += before.x - after.x;
+            _camZ += before.z - after.z;
+        }
+
+        private static float MinZoom(Rect view, MapData map) =>
+            Mathf.Min(view.width / map.SizeX, view.height / map.SizeZ) * 0.6f;
+
+        // ---------- pins ----------
+
+        private void RebuildPinsIfChanged()
+        {
+            int settings = (Settings.ShowExtracts.Value ? 1 : 0) | (Settings.ShowAirdrops.Value ? 2 : 0) | (Settings.ShowAirdropsInWorld.Value ? 4 : 0);
+            if (!_pinsDirty
+                && _pinQuests == _quests.Version && _pinExtracts == _extracts.Version && _pinMarkers == _markers.Version
+                && _pinWaypoints == _waypointVersion && _pinAirdrops == _airdropVersion && _pinSettings == settings
+                && ReferenceEquals(_pinFocusQuest, _focusQuest))
+            {
+                return;
+            }
+            _pinsDirty = false;
+            _pinQuests = _quests.Version;
+            _pinExtracts = _extracts.Version;
+            _pinMarkers = _markers.Version;
+            _pinWaypoints = _waypointVersion;
+            _pinAirdrops = _airdropVersion;
+            _pinSettings = settings;
+            _pinFocusQuest = _focusQuest;
+            _hoverKey = null;
+
+            _pins.Clear();
+            _worldMarks.Clear();
+            if (!_raidReady) return;
+
+            // Added bottom to top: later pins draw over earlier ones and win clicks.
+            if (Settings.ShowExtracts.Value) AddExtractPins();
+            AddTaskPins();
+            AddAirdropPins();
+            AddMarkerPins();
+            AddWaypointPins();
+        }
+
+        private void AddExtractPins()
+        {
+            foreach (var extract in _extracts.Usable)
+            {
+                _pins.Add(new Pin
+                {
+                    World = extract.Position,
+                    Icon = Gfx.Flag,
+                    Size = 20f,
+                    Color = Gfx.ExtractColor,
+                    Label = extract.Name,
+                    LabelColor = Gfx.ExtractColor,
+                    LabelOffset = 19f,
+                    LabelMinZoom = 0.9f,
+                    HitRadius = 12f,
+                    Target = new PlaceRef { Name = extract.Name, Kind = "Extract", Position = extract.Position },
+                    Tooltip = "Extract: " + extract.Name,
+                    TooltipDistance = true,
+                });
+            }
+        }
+
+        private void AddTaskPins()
+        {
+            if (!_quests.Loaded) return;
+            var doneColor = new Color(Gfx.TaskDone.r, Gfx.TaskDone.g, Gfx.TaskDone.b, 0.7f);
+            foreach (var quest in _quests.Quests)
+            {
+                bool focused = quest.id == _focusQuest;
+                foreach (var objective in quest.objectives)
+                {
+                    var color = objective.done ? doneColor : Gfx.TaskColor;
+                    string tooltip = quest.name + "\n" + objective.text;
+                    foreach (var position in objective.Positions)
+                    {
+                        _pins.Add(new Pin
+                        {
+                            World = position,
+                            Icon = Gfx.Diamond,
+                            Size = focused ? 24f : 18f,
+                            Color = color,
+                            ItemDot = objective.items.Count > 0,
+                            Label = quest.name,
+                            LabelColor = color,
+                            LabelOffset = -19f,
+                            LabelMinZoom = focused ? 0f : 2.5f,
+                            HitRadius = 12f,
+                            Target = new ObjectiveRef { Quest = quest, Objective = objective, Position = position },
+                            Tooltip = tooltip,
+                        });
+                    }
+                }
+            }
+        }
+
+        private void AddAirdropPins()
+        {
+            foreach (var drop in _airdrops)
+            {
+                string name = drop.Falling ? drop.Name + " (falling)" : drop.Name;
+                _pins.Add(new Pin
+                {
+                    World = drop.Position,
+                    Icon = Gfx.Square,
+                    Size = 18f,
+                    Color = Gfx.AirdropColor,
+                    Label = name,
+                    LabelColor = Gfx.AirdropColor,
+                    LabelOffset = 19f,
+                    LabelMinZoom = 0.9f,
+                    HitRadius = 12f,
+                    Target = new PlaceRef { Name = drop.Name, Kind = "Airdrop", Position = drop.Position },
+                    Tooltip = "Airdrop: " + name,
+                    TooltipDistance = true,
+                });
+                if (Settings.ShowAirdropsInWorld.Value)
+                {
+                    _worldMarks.Add(new WorldMark { Position = drop.Position, Icon = Gfx.Square, Color = Gfx.AirdropColor, Label = drop.Name });
+                }
+            }
+        }
+
+        private void AddMarkerPins()
+        {
+            foreach (var marker in _markers.Visible)
+            {
+                var color = MarkerKinds.ColorOf(marker.kind);
+                bool mine = _markers.IsMine(marker);
+                _pins.Add(new Pin
+                {
+                    World = marker.Position,
+                    IconLift = 12f,
+                    Icon = Gfx.Pin,
+                    Size = 28f,
+                    Color = color,
+                    Label = marker.name,
+                    LabelColor = color,
+                    LabelOffset = -37f,
+                    HitRadius = 14f,
+                    Target = marker,
+                    Tooltip = MarkerKinds.NameOf(marker.kind) + ": " + marker.name + "\nby " + marker.ownerName
+                              + (mine ? " (right-click to remove)" : ""),
+                    TooltipDistance = true,
+                });
+                _worldMarks.Add(new WorldMark { Position = marker.Position, Icon = Gfx.Pin, Color = color, Label = marker.name });
+            }
+        }
+
+        private void AddWaypointPins()
+        {
+            foreach (var waypoint in _waypoints)
+            {
+                _pins.Add(new Pin
+                {
+                    World = waypoint.Position,
+                    Icon = Gfx.Ring,
+                    Size = 24f,
+                    Color = Gfx.WaypointColor,
+                    Label = waypoint.Number.ToString(),
+                    LabelColor = Color.white,
+                    HitRadius = 13f,
+                    Target = waypoint,
+                    Tooltip = waypoint.Label + " (right-click to remove)",
+                    TooltipDistance = true,
+                });
+                _worldMarks.Add(new WorldMark { Position = waypoint.Position, Icon = Gfx.Ring, Color = Gfx.WaypointColor, Label = waypoint.Label });
+            }
+        }
+
+        // ---------- drawing ----------
+
+        private void DrawMapArea(Rect area)
+        {
+            var e = Event.current;
+            bool repaint = e.type == EventType.Repaint;
+            var map = ActiveMap;
+            bool mapReady = map != null && map.Ready && map.Texture != null;
+
+            if (mapReady && !_viewInit) CenterOn(_me.Position);
+            if (_follow)
+            {
+                _camX = _me.Position.x;
+                _camZ = _me.Position.z;
+            }
+
+            GUI.BeginGroup(area);
+            try
+            {
+                var view = new Rect(0f, 0f, area.width, area.height);
+                _lastView = view;
+                if (mapReady) _ppm = Mathf.Clamp(_ppm, MinZoom(view, map), MaxZoom);
+
+                if (repaint)
+                {
+                    Gfx.Rect(view, Gfx.MapBackground);
+                    if (mapReady)
+                    {
+                        DrawMapTexture(view, map);
+                        DrawGrid(view, map);
+                        DrawPins(view);
+                        DrawPlayers(view);
+                        if (_contextMenuOpen) Gfx.Icon(Gfx.Ring, W2S(view, _contextPos), 18f, Color.white);
+                    }
+                    else
+                    {
+                        DrawMapPlaceholder(view);
+                    }
+                    if (_floorMode && _floor != null && !_floor.Ready && !_floor.Failed)
+                    {
+                        GUI.Label(new Rect(12f, 12f, 400f, 24f), "Drawing this floor... " + Percent(_floor.Progress), Gfx.Small);
+                    }
+                }
+
+                // Add-ons draw on top of the map and may have their own buttons, so they get every event.
+                TabletApi.DrawMapOverlays(view);
+                DrawToolbar(view);
+
+                _popupRect = Rect.zero;
+                if (_contextMenuOpen) DrawContextMenu(view);
+                else if (_draftActive) DrawDraftPopup(view);
+                else if (_selected != null) DrawSelectedPopup(view);
+
+                if (mapReady) HandleMapInput(view, map);
+                if (repaint && mapReady) DrawHoverTooltip(view);
+            }
+            finally
+            {
+                GUI.EndGroup();
+            }
+        }
+
+        private void DrawMapPlaceholder(Rect view)
+        {
+            var surface = _surface;
+            string text;
+            if (surface == null) text = _surfaceLoading ? "Loading the saved map..." : "Map unavailable for this location.";
+            else if (surface.Failed) text = "The map could not be drawn here (see BepInEx log). Markers and tasks still work.";
+            else text = "Drawing map of this level... " + Percent(surface.Progress);
+            GUI.Label(new Rect(0f, view.height / 2f - 20f, view.width, 40f), text, Gfx.Centered);
+
+            if (surface == null || surface.Failed) return;
+            var bar = new Rect(view.width / 2f - 200f, view.height / 2f + 24f, 400f, 8f);
+            Gfx.Rect(bar, Gfx.ProgressBack);
+            Gfx.Rect(new Rect(bar.x, bar.y, bar.width * surface.Progress, bar.height), Gfx.Accent);
+            if (surface.Progress < 0.01f)
+            {
+                GUI.Label(new Rect(0f, bar.yMax + 8f, view.width, 30f), "First time on this map only. It is saved for next time.", Gfx.CenterSmall);
+            }
+        }
+
+        private void DrawMapTexture(Rect view, MapData map)
+        {
+            // Draw only the part of the map texture that is in view.
+            float minX = Mathf.Max(_camX - view.width / 2f / _ppm, map.MinX);
+            float maxX = Mathf.Min(_camX + view.width / 2f / _ppm, map.MinX + map.SizeX);
+            float minZ = Mathf.Max(_camZ - view.height / 2f / _ppm, map.MinZ);
+            float maxZ = Mathf.Min(_camZ + view.height / 2f / _ppm, map.MinZ + map.SizeZ);
+            if (maxX <= minX || maxZ <= minZ) return;
+
+            var topLeft = W2S(view, new Vector3(minX, 0f, maxZ));
+            var bottomRight = W2S(view, new Vector3(maxX, 0f, minZ));
+            var screen = Rect.MinMaxRect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
+            var uv = Rect.MinMaxRect(
+                (minX - map.MinX) / map.SizeX, (minZ - map.MinZ) / map.SizeZ,
+                (maxX - map.MinX) / map.SizeX, (maxZ - map.MinZ) / map.SizeZ);
+            GUI.DrawTextureWithTexCoords(screen, map.Texture, uv);
+        }
+
+        private void DrawGrid(Rect view, MapData map)
+        {
+            bool close = _ppm > 3f;
+            float step = close ? 50f : 100f;
+            float top = Mathf.Max(0f, W2S(view, new Vector3(0f, 0f, map.MinZ + map.SizeZ)).y);
+            float bottom = Mathf.Min(view.height, W2S(view, new Vector3(0f, 0f, map.MinZ)).y);
+            float left = Mathf.Max(0f, W2S(view, new Vector3(map.MinX, 0f, 0f)).x);
+            float right = Mathf.Min(view.width, W2S(view, new Vector3(map.MinX + map.SizeX, 0f, 0f)).x);
+
+            for (float x = Mathf.Ceil(map.MinX / step) * step; x < map.MinX + map.SizeX; x += step)
+            {
+                float sx = W2S(view, new Vector3(x, 0f, 0f)).x;
+                if (sx >= 0f && sx <= view.width) Gfx.Rect(new Rect(sx, top, 1f, bottom - top), Gfx.GridLine);
+            }
+            for (float z = Mathf.Ceil(map.MinZ / step) * step; z < map.MinZ + map.SizeZ; z += step)
+            {
+                float sy = W2S(view, new Vector3(0f, 0f, z)).y;
+                if (sy >= 0f && sy <= view.height) Gfx.Rect(new Rect(left, sy, right - left, 1f), Gfx.GridLine);
+            }
+
+            // Scale bar and north arrow
+            float barLength = step * _ppm;
+            var origin = new Vector2(16f, view.height - 70f);
+            Gfx.Rect(new Rect(origin.x, origin.y, barLength, 3f), Gfx.Text);
+            Gfx.Rect(new Rect(origin.x, origin.y - 5f, 2f, 11f), Gfx.Text);
+            Gfx.Rect(new Rect(origin.x + barLength - 2f, origin.y - 5f, 2f, 11f), Gfx.Text);
+            Gfx.ShadowLabel(new Rect(origin.x, origin.y - 24f, 120f, 20f), close ? "50 m" : "100 m", Gfx.Small, Gfx.Text);
+            Gfx.Icon(Gfx.Arrow, new Vector2(view.width - 28f, 30f), 22f, Gfx.Text);
+            Gfx.ShadowLabel(new Rect(view.width - 40f, 42f, 24f, 20f), "N", Gfx.MapLabel, Gfx.Text);
+        }
+
+        private void DrawPins(Rect view)
+        {
+            foreach (var pin in _pins)
+            {
+                var point = W2S(view, pin.World);
+                if (!OnScreen(view, point)) continue;
+                var iconAt = new Vector2(point.x, point.y - pin.IconLift);
+                Gfx.Icon(pin.Icon, iconAt, pin.Size, pin.Color);
+                if (pin.ItemDot) Gfx.Icon(Gfx.Square, iconAt, pin.Size * 0.4f, Gfx.ItemDot);
+                if (pin.Label != null && _ppm >= pin.LabelMinZoom)
+                {
+                    Gfx.ShadowLabel(new Rect(point.x - 110f, point.y + pin.LabelOffset - 9f, 220f, 18f), pin.Label, Gfx.MapLabel, pin.LabelColor);
+                }
+            }
+
+            if (_waypoints.Count > 0)
+            {
+                // Route line from you to the newest waypoint
+                var last = _waypoints[_waypoints.Count - 1];
+                Gfx.DottedLine(W2S(view, _me.Position), W2S(view, last.Position), 4f, Gfx.WaypointRoute);
+            }
+        }
+
+        private void DrawPlayers(Rect view)
+        {
+            foreach (var mate in _teammates)
+            {
+                if (mate == null) continue;
+                var point = W2S(view, mate.Position);
+                if (!OnScreen(view, point)) continue;
+                var info = TeammateInfo(mate);
+                Gfx.Icon(Gfx.ArrowAt(Yaw(mate)), point, 22f, info.Color);
+                Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + 11f, 180f, 18f), info.Name, Gfx.MapLabel, info.Color);
+            }
+
+            var me = W2S(view, _me.Position);
+            if (Time.time < _pulseUntil)
+            {
+                // Expanding ring for a couple of seconds after opening, so you find yourself quickly.
+                float t = Time.time * 1.6f % 1f;
+                Gfx.Icon(Gfx.Ring, me, 30f + 90f * t, Gfx.WithAlpha(Gfx.MeColor, 0.9f * (1f - t)));
+            }
+            Gfx.Icon(Gfx.Circle, me, 40f, Gfx.Shadow);
+            Gfx.Icon(Gfx.Circle, me, 34f, Gfx.WithAlpha(Gfx.MeColor, 0.28f));
+            Gfx.Icon(Gfx.ArrowAt(Yaw(_me)), me, 28f, Gfx.MeColor);
+            Gfx.ShadowLabel(new Rect(me.x - 30f, me.y + 16f, 60f, 18f), "YOU", Gfx.MapLabel, Gfx.MeColor);
+        }
+
+        private static float Yaw(Player player)
+        {
+            var look = player.LookDirection;
+            if (look.sqrMagnitude > 0.0001f) return Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+            return player.Transform != null ? player.Transform.eulerAngles.y : 0f;
+        }
+
+        private struct Mate
+        {
+            public string Name;
+            public Color Color;
+        }
+
+        private readonly Dictionary<string, Mate> _mateInfo = new Dictionary<string, Mate>();
+
+        /// <summary>Name and a steady colour per teammate (worked out once per player).</summary>
+        private Mate TeammateInfo(Player player)
+        {
+            string id = player.ProfileId ?? "";
+            if (_mateInfo.TryGetValue(id, out var info)) return info;
+            int hash = 17;
+            foreach (char c in id) hash = hash * 31 + c;
+            info = new Mate
+            {
+                Name = player.Profile?.Nickname ?? "Teammate",
+                Color = Color.HSVToRGB(Mathf.Abs(hash % 360) / 360f, 0.55f, 1f),
+            };
+            _mateInfo[id] = info;
+            return info;
+        }
+
+        // ---------- hover and hit testing ----------
+
+        /// <summary>Topmost pin or teammate under the mouse. Returns the pin, or the teammate as <paramref name="mate"/>.</summary>
+        private Pin HitTest(Rect view, Vector2 mouse, out Player mate)
+        {
+            mate = null;
+            float best = float.MaxValue;
+            Pin hit = null;
+            for (int i = _pins.Count - 1; i >= 0; i--)
+            {
+                var pin = _pins[i];
+                var point = W2S(view, pin.World);
+                point.y -= pin.IconLift;
+                float distance = Vector2.Distance(point, mouse);
+                if (distance <= pin.HitRadius && distance < best - 0.01f)
+                {
+                    best = distance;
+                    hit = pin;
+                }
+            }
+            foreach (var player in _teammates)
+            {
+                if (player == null) continue;
+                float distance = Vector2.Distance(W2S(view, player.Position), mouse);
+                if (distance <= 12f && distance < best - 0.01f)
+                {
+                    best = distance;
+                    hit = null;
+                    mate = player;
+                }
+            }
+            return hit;
+        }
+
+        private void DrawHoverTooltip(Rect view)
+        {
+            if (_draftActive || _contextMenuOpen || _dragging) return;
+            var mouse = Event.current.mousePosition;
+            if (!view.Contains(mouse) || _popupRect.Contains(mouse)) return;
+
+            var pin = HitTest(view, mouse, out var mate);
+            object key = (object)pin ?? mate;
+            if (key == null || (pin != null && pin.Target == _selected)) return;
+
+            Vector3 position = pin != null ? pin.World : mate.Position;
+            bool withDistance = pin == null || pin.TooltipDistance;
+            int meters = withDistance ? Mathf.RoundToInt(Vector3.Distance(_me.Position, position)) : -1;
+            if (!ReferenceEquals(key, _hoverKey) || meters != _hoverMeters)
+            {
+                _hoverKey = key;
+                _hoverMeters = meters;
+                string text = pin != null ? pin.Tooltip : TeammateInfo(mate).Name;
+                _hoverText = withDistance ? text + "\n" + Meters(meters) + " away" : text;
+                var content = new GUIContent(_hoverText);
+                float width = Mathf.Min(320f, Gfx.Wrap.CalcSize(content).x + 24f);
+                _hoverSize = new Vector2(width, Gfx.Wrap.CalcHeight(content, width - 20f) + 14f);
+            }
+
+            var box = new Rect(
+                Mathf.Min(mouse.x + 18f, view.width - _hoverSize.x - 4f),
+                Mathf.Min(mouse.y + 18f, view.height - _hoverSize.y - 4f),
+                _hoverSize.x, _hoverSize.y);
+            GUI.Box(box, GUIContent.none, Gfx.Box);
+            GUI.Label(new Rect(box.x + 10f, box.y + 7f, box.width - 20f, box.height - 10f), _hoverText, Gfx.Wrap);
+        }
+
+        // ---------- input ----------
+
+        private void HandleMapInput(Rect view, MapData map)
+        {
+            var e = Event.current;
+            var mouse = e.mousePosition;
+            bool overMap = view.Contains(mouse) && !_popupRect.Contains(mouse)
+                           && mouse.y < view.height - ToolbarHeight && !TabletApi.BlocksMapInput(mouse);
+
+            switch (e.type)
+            {
+                case EventType.ScrollWheel:
+                    if (!overMap) break;
+                    Zoom(view, mouse, e.delta.y < 0f ? 1.18f : 1f / 1.18f);
+                    e.Use();
+                    break;
+
+                case EventType.MouseDown:
+                    if (!overMap) break;
+                    GUIUtility.keyboardControl = 0;
+                    e.Use();
+                    if (e.button == 0 && e.clickCount == 2 && _tool == MapTool.Move && OpenContextMenuAt(view, map, mouse))
+                    {
+                        _mouseDown = false; // the double-click is handled, don't treat its release as a click
+                        break;
+                    }
+                    _mouseDown = true;
+                    _dragging = false;
+                    _mouseButton = e.button;
+                    _mouseDownPos = mouse;
+                    break;
+
+                case EventType.MouseDrag:
+                    if (!_mouseDown) break;
+                    if (!_dragging && Vector2.Distance(mouse, _mouseDownPos) > 4f) _dragging = true;
+                    if (_dragging)
+                    {
+                        _follow = false;
+                        _camX -= e.delta.x / _ppm;
+                        _camZ += e.delta.y / _ppm;
+                    }
+                    e.Use();
+                    break;
+
+                case EventType.MouseUp:
+                    if (!_mouseDown) break;
+                    _mouseDown = false;
+                    if (!_dragging && overMap) Click(view, map, mouse, _mouseButton);
+                    _dragging = false;
+                    e.Use();
+                    break;
+            }
+        }
+
+        private void Click(Rect view, MapData map, Vector2 mouse, int button)
+        {
+            var world = S2W(view, mouse, map);
+            if (TabletApi.HandleMapClick(world, button)) return; // an add-on used the click
+
+            var pin = HitTest(view, mouse, out _);
+            var target = pin?.Target;
+
+            if (button == 1)
+            {
+                // Right-click: removes your own waypoint or marker, otherwise opens the menu.
+                if (target is Waypoint waypoint)
+                {
+                    RemoveWaypoint(waypoint);
+                    return;
+                }
+                if (target is SharedMarker marker && _markers.IsMine(marker))
+                {
+                    RemoveMarker(marker);
+                    return;
+                }
+                OpenContextMenuAt(view, map, mouse);
+                return;
+            }
+            if (button != 0) return;
+
+            CloseMenus();
+            if (target != null)
+            {
+                _selected = target;
+                if (target is ObjectiveRef objective) _focusQuest = objective.Quest.id;
+                return;
+            }
+
+            _selected = null;
+            switch (_tool)
+            {
+                case MapTool.Waypoint:
+                    AddWaypoint(world);
+                    break;
+                case MapTool.TeamMarker:
+                    OpenDraft(world);
+                    break;
+            }
+        }
+
+        /// <summary>Opens the "set waypoint / team waypoint" menu at a map point (or at the pin that is there).</summary>
+        private bool OpenContextMenuAt(Rect view, MapData map, Vector2 mouse)
+        {
+            var pin = HitTest(view, mouse, out _);
+            _contextPos = pin != null ? pin.World : S2W(view, mouse, map);
+            _contextMenuOpen = true;
+            _draftActive = false;
+            _selected = null;
+            return true;
+        }
+
+        private void OpenDraft(Vector3 position)
+        {
+            _draftActive = true;
+            _contextMenuOpen = false;
+            _draftPos = position;
+            _draftName = "";
+            _focusDraft = true;
+            _selected = null;
+        }
+
+        // ---------- small text helpers (cached so drawing doesn't allocate) ----------
+
+        private static readonly Dictionary<int, string> MeterTexts = new Dictionary<int, string>();
+        private static readonly string[] PercentTexts = new string[101];
+
+        private static string Meters(float distance) => Meters(Mathf.RoundToInt(distance));
+
+        private static string Meters(int meters)
+        {
+            if (MeterTexts.TryGetValue(meters, out var text)) return text;
+            text = meters + " m";
+            if (MeterTexts.Count < 5000) MeterTexts[meters] = text;
+            return text;
+        }
+
+        private static string Percent(float progress)
+        {
+            int value = Mathf.Clamp(Mathf.RoundToInt(progress * 100f), 0, 100);
+            return PercentTexts[value] ?? (PercentTexts[value] = value + "%");
+        }
+    }
+}

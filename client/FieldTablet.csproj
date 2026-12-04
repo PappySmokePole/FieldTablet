@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>PappySmokePole.FieldTablet</AssemblyName>
+    <RootNamespace>FieldTablet</RootNamespace>
+    <Version>2.0.0</Version>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <!--
+    Where the referenced DLLs come from. Either point SptDir at an SPT install (with BepInEx and Fika):
+      dotnet build -c Release -p:SptDir="C:/SPT"
+    or copy all the DLLs listed below into one folder and pass -p:GameRefs=that/folder (default: ../refs/client).
+  -->
+  <PropertyGroup Condition="'$(SptDir)' != ''">
+    <ManagedDir>$(SptDir)/EscapeFromTarkov_Data/Managed</ManagedDir>
+    <BepInExDir>$(SptDir)/BepInEx/core</BepInExDir>
+    <SptPluginDir>$(SptDir)/BepInEx/plugins/spt</SptPluginDir>
+    <FikaDir>$(SptDir)/BepInEx/plugins/Fika</FikaDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SptDir)' == ''">
+    <GameRefs Condition="'$(GameRefs)' == ''">../refs/client</GameRefs>
+    <ManagedDir>$(GameRefs)</ManagedDir>
+    <BepInExDir>$(GameRefs)</BepInExDir>
+    <SptPluginDir>$(GameRefs)</SptPluginDir>
+    <FikaDir>$(GameRefs)</FikaDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp"><HintPath>$(ManagedDir)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Comfort"><HintPath>$(ManagedDir)/Comfort.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Comfort.Unity"><HintPath>$(ManagedDir)/Comfort.Unity.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="CommonExtensions"><HintPath>$(ManagedDir)/CommonExtensions.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(ManagedDir)/Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(ManagedDir)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedDir)/UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(ManagedDir)/UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TerrainModule"><HintPath>$(ManagedDir)/UnityEngine.TerrainModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TerrainPhysicsModule"><HintPath>$(ManagedDir)/UnityEngine.TerrainPhysicsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(ManagedDir)/UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(ManagedDir)/UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(ManagedDir)/UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sirenix.Serialization"><HintPath>$(ManagedDir)/Sirenix.Serialization.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>$(BepInExDir)/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="spt-common"><HintPath>$(SptPluginDir)/spt-common.dll</HintPath><Private>false</Private></Reference>
+    <!-- Fika is optional at runtime: only FikaBridge.cs uses it, behind a "is Fika installed" check. -->
+    <Reference Include="Fika.Core"><HintPath>$(FikaDir)/Fika.Core.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>
