@@ -32,7 +32,7 @@ namespace FieldTablet
             int waterLayer = LayerMask.NameToLayer("Water");
             int waterMask = waterLayer >= 0 ? 1 << waterLayer : 0;
             float startY = map.Ceiling ?? topY;
-            float maxDistance = map.Ceiling.HasValue ? 80f : topY + 400f;
+            float maxDistance = map.Depth ?? (map.Ceiling.HasValue ? 80f : topY + 400f);
             float stepX = map.SizeX / w, stepZ = map.SizeZ / h;
             var sun = MapShader.LightDirection;
             var probe = new SurfaceProbe { CollectCanopies = !map.Ceiling.HasValue };
@@ -42,7 +42,7 @@ namespace FieldTablet
             while (i < total)
             {
                 watch.Restart();
-                float budgetMs = Mathf.Max(0.5f, Settings.MapBuildMsPerFrame.Value);
+                float budgetMs = Mathf.Max(0.5f, Mathf.Min(Settings.MapBuildMsPerFrame.Value, map.BudgetCapMs));
                 while (i < total && watch.Elapsed.TotalMilliseconds < budgetMs)
                 {
                     int end = Mathf.Min(total, i + RaysPerCheck);
@@ -91,9 +91,17 @@ namespace FieldTablet
 
             Color32[] pixels = null;
             Exception shadeError = null;
+            bool transparent = map.Transparent;
             var shading = Task.Run(() =>
             {
-                try { pixels = MapShader.Shade(w, h, map.SizeX, map.SizeZ, heights, light, surfaces, canopies); }
+                try
+                {
+                    pixels = MapShader.Shade(w, h, map.SizeX, map.SizeZ, heights, light, surfaces, canopies);
+                    if (transparent)
+                    {
+                        for (int p = 0; p < pixels.Length; p++) if (float.IsNaN(heights[p])) pixels[p] = default;
+                    }
+                }
                 catch (Exception ex) { shadeError = ex; }
             });
             while (!shading.IsCompleted) yield return null;
@@ -112,6 +120,10 @@ namespace FieldTablet
             map.Ready = true;
             Plugin.Log.LogInfo($"Map drawn ({w}x{h}, {canopies.Count} trees; texture upload {upload.ElapsedMilliseconds} ms).");
 
+            var onDrawn = map.OnDrawn;
+            map.OnDrawn = null;
+            onDrawn?.Invoke(pixels);
+
             if (cacheLocation != null && !map.Ceiling.HasValue)
             {
                 MapCache.SaveInBackground(cacheLocation, cacheResolution, map, pixels, topY);
@@ -122,7 +134,7 @@ namespace FieldTablet
             s == Surface.Grass || s == Surface.Dirt || s == Surface.Rock || s == Surface.Water;
 
         /// <summary>Layers that count as ground or walls for the map (not foliage triggers, players, etc.).</summary>
-        private static int GroundRayMask()
+        internal static int GroundRayMask()
         {
             int mask = 0;
             foreach (var name in new[] { "HighPolyCollider", "LowPolyCollider", "Terrain", "TerrainLowPoly" })
