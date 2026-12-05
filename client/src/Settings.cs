@@ -24,6 +24,7 @@ namespace FieldTablet
         internal static ConfigEntry<int> MapResolution;
         internal static ConfigEntry<float> MapBuildMsPerFrame;
         internal static ConfigEntry<bool> CacheMaps;
+        internal static ConfigEntry<bool> ShowInteriors;
 
         internal static void Bind(ConfigFile cfg)
         {
@@ -55,6 +56,9 @@ namespace FieldTablet
                 "Shows scavs, PMC bots, raiders and rogues on the map while it's open. Off by default.");
             ShowBodies = cfg.Bind(map, "Show bodies", false,
                 "Shows where players and bots died. Off by default.");
+            ShowInteriors = cfg.Bind(map, "Show building interiors", false,
+                "When you open the tablet under a roof, shows the walls of the buildings around you at your floor's height, " +
+                "like an evacuation plan. Worked out the first time you're in each spot, then saved. Off by default.");
             MapResolution = cfg.Bind(map, "Map detail (pixels)", 2048, new ConfigDescription(
                 "Pixels on the long side of the generated map. 2048 is about 1 m per pixel on the big maps. Higher is sharper " +
                 "but takes longer to draw the first time on each map (then it is saved).",

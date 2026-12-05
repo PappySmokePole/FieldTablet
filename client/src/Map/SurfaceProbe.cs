@@ -110,7 +110,7 @@ namespace FieldTablet
         }
 
         /// <summary>Names of the object and three parents, plus its material, lower case.</summary>
-        private static string NameChain(Collider collider)
+        internal static string NameChain(Collider collider)
         {
             var sb = new StringBuilder(96);
             var t = collider.transform;

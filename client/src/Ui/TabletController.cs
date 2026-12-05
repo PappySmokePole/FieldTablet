@@ -155,6 +155,7 @@ namespace FieldTablet
                 _quests.RefreshIfChanged(_world);
             }
             if (_open && _floorMode) UpdateFloorMap();
+            if (_open) UpdateInteriors();
             if (_toasts.Count > 0) _toasts.RemoveAll(toast => Time.time > toast.Until);
 
             RebuildPinsIfChanged();
@@ -306,6 +307,7 @@ namespace FieldTablet
             _bots.Clear();
             _bodies.Clear();
             Bots.Clear();
+            ClearInteriors();
             ZoneIndex.Clear();
             _toasts.Clear();
             _mateInfo.Clear();

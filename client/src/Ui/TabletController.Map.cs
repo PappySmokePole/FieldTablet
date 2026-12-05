@@ -373,6 +373,7 @@ namespace FieldTablet
                     if (mapReady)
                     {
                         DrawMapTexture(view, map);
+                        DrawInteriors(view);
                         DrawGrid(view, map);
                         DrawPins(view);
                         if (_bots.Count > 0 || _bodies.Count > 0) DrawBots(view);

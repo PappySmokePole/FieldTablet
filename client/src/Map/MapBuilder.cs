@@ -122,7 +122,7 @@ namespace FieldTablet
             s == Surface.Grass || s == Surface.Dirt || s == Surface.Rock || s == Surface.Water;
 
         /// <summary>Layers that count as ground or walls for the map (not foliage triggers, players, etc.).</summary>
-        private static int GroundRayMask()
+        internal static int GroundRayMask()
         {
             int mask = 0;
             foreach (var name in new[] { "HighPolyCollider", "LowPolyCollider", "Terrain", "TerrainLowPoly" })
