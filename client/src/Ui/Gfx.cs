@@ -24,6 +24,10 @@ namespace FieldTablet
         public static readonly Color MeColor = new Color(0.30f, 0.85f, 1.00f);
         public static readonly Color WaypointColor = new Color(0.40f, 1.00f, 0.55f);
         public static readonly Color ExtractColor = new Color(0.55f, 0.95f, 0.55f);
+        public static readonly Color BotColor = new Color(1.00f, 0.78f, 0.45f);
+        public static readonly Color PmcBotColor = new Color(1.00f, 0.50f, 0.10f);
+        public static readonly Color BossColor = new Color(0.85f, 0.45f, 1.00f);
+        public static readonly Color BodyColor = new Color(0.75f, 0.75f, 0.75f, 0.85f);
         public static readonly Color AirdropColor = new Color(1.00f, 0.60f, 0.05f);
         public static readonly Color LinkDown = new Color(1.00f, 0.55f, 0.15f);
         public static readonly Color LinkUp = new Color(0.35f, 0.90f, 0.50f);

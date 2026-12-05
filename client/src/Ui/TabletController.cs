@@ -31,6 +31,9 @@ namespace FieldTablet
         private readonly List<Waypoint> _waypoints = new List<Waypoint>();
         private readonly List<AirdropInfo> _airdrops = new List<AirdropInfo>();
         private readonly List<Player> _teammates = new List<Player>();
+        private readonly HashSet<Player> _humans = new HashSet<Player>();
+        private readonly List<BotInfo> _bots = new List<BotInfo>();
+        private readonly List<BodyInfo> _bodies = new List<BodyInfo>();
         private readonly List<Player> _playerScratch = new List<Player>();
         private ServerApi.Request<QuestListResponse> _questRequest;
         private int _questTries;
@@ -142,6 +145,7 @@ namespace FieldTablet
                 _extracts.RefreshIfChanged();
                 RefreshAirdrops();
                 RefreshTeammates();
+                if (_open) RefreshBots();
                 if (_surfaceRetryAt >= 0f && Time.time >= _surfaceRetryAt && _surface == null && !_surfaceLoading) BuildSurface();
             }
             if (_open && Time.time >= _nextQuestRefresh)
@@ -298,6 +302,10 @@ namespace FieldTablet
             Airdrops.Clear();
             _airdrops.Clear();
             _teammates.Clear();
+            _humans.Clear();
+            _bots.Clear();
+            _bodies.Clear();
+            Bots.Clear();
             ZoneIndex.Clear();
             _toasts.Clear();
             _mateInfo.Clear();
@@ -334,6 +342,7 @@ namespace FieldTablet
                 _extracts.LoadIfNeeded();
                 _extracts.RefreshIfChanged();
                 _markers.SyncSoon();
+                RefreshBots();
                 CenterOn(_me.Position);
                 _pulseUntil = Time.time + 2.5f;
                 if (_floorMode) UpdateFloorMap();
@@ -414,10 +423,12 @@ namespace FieldTablet
         private void RefreshTeammates()
         {
             _teammates.Clear();
+            _humans.Clear();
             if (FikaBridge.TryGetHumans(_playerScratch))
             {
                 foreach (var p in _playerScratch)
                 {
+                    if (p != null) _humans.Add(p);
                     if (p != null && p != _me && !p.IsYourPlayer && p.HealthController != null && p.HealthController.IsAlive)
                     {
                         _teammates.Add(p);
@@ -431,6 +442,16 @@ namespace FieldTablet
             {
                 if (p != null && p != _me && !p.IsYourPlayer && !p.IsAI) _teammates.Add(p);
             }
+        }
+
+        /// <summary>Bots and bodies: only while the tablet is open and the option is on (all off by default).</summary>
+        private void RefreshBots()
+        {
+            bool bosses = Settings.ShowBosses.Value, others = Settings.ShowBots.Value;
+            if (bosses || others) Bots.CollectAlive(_world, _me, _humans, bosses, others, _bots);
+            else _bots.Clear();
+            if (Settings.ShowBodies.Value) Bots.CollectBodies(_world, _humans, _bodies);
+            else _bodies.Clear();
         }
 
         // ---------- floor maps (Labs, Factory) ----------

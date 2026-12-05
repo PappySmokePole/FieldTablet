@@ -18,6 +18,9 @@ namespace FieldTablet
         internal static ConfigEntry<bool> ShowAnyMapTasks;
         internal static ConfigEntry<bool> ShowAirdrops;
         internal static ConfigEntry<bool> ShowAirdropsInWorld;
+        internal static ConfigEntry<bool> ShowBosses;
+        internal static ConfigEntry<bool> ShowBots;
+        internal static ConfigEntry<bool> ShowBodies;
         internal static ConfigEntry<int> MapResolution;
         internal static ConfigEntry<float> MapBuildMsPerFrame;
         internal static ConfigEntry<bool> CacheMaps;
@@ -46,6 +49,12 @@ namespace FieldTablet
             ShowAirdrops = cfg.Bind(map, "Show airdrops", true, "Marks airdrop crates on the map (orange).");
             ShowAirdropsInWorld = cfg.Bind(map, "Show airdrops in the world", false,
                 "Also draws airdrop crates on screen with distance when the tablet is closed.");
+            ShowBosses = cfg.Bind(map, "Show bosses", false,
+                "Shows bosses (with their name) and their guards on the map while it's open. Off by default.");
+            ShowBots = cfg.Bind(map, "Show other bots", false,
+                "Shows scavs, PMC bots, raiders and rogues on the map while it's open. Off by default.");
+            ShowBodies = cfg.Bind(map, "Show bodies", false,
+                "Shows where players and bots died. Off by default.");
             MapResolution = cfg.Bind(map, "Map detail (pixels)", 2048, new ConfigDescription(
                 "Pixels on the long side of the generated map. 2048 is about 1 m per pixel on the big maps. Higher is sharper " +
                 "but takes longer to draw the first time on each map (then it is saved).",

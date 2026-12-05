@@ -375,6 +375,7 @@ namespace FieldTablet
                         DrawMapTexture(view, map);
                         DrawGrid(view, map);
                         DrawPins(view);
+                        if (_bots.Count > 0 || _bodies.Count > 0) DrawBots(view);
                         DrawPlayers(view);
                         if (_contextMenuOpen) Gfx.Icon(Gfx.Ring, W2S(view, _contextPos), 18f, Color.white);
                     }
@@ -494,6 +495,39 @@ namespace FieldTablet
                 // Route line from you to the newest waypoint
                 var last = _waypoints[_waypoints.Count - 1];
                 Gfx.DottedLine(W2S(view, _me.Position), W2S(view, last.Position), 4f, Gfx.WaypointRoute);
+            }
+        }
+
+        private void DrawBots(Rect view)
+        {
+            foreach (var body in _bodies)
+            {
+                var point = W2S(view, body.Position);
+                if (OnScreen(view, point)) Gfx.Icon(Gfx.Square, point, 9f, Gfx.BodyColor);
+            }
+            foreach (var bot in _bots)
+            {
+                var player = bot.Player;
+                if (player == null) continue;
+                var point = W2S(view, player.Position);
+                if (!OnScreen(view, point)) continue;
+                switch (bot.Kind)
+                {
+                    case BotKind.Boss:
+                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 22f, Gfx.BossColor);
+                        Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + 11f, 180f, 18f), bot.Name, Gfx.MapLabel, Gfx.BossColor);
+                        break;
+                    case BotKind.Guard:
+                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 16f, Gfx.BossColor);
+                        break;
+                    case BotKind.Pmc:
+                    case BotKind.Raider:
+                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 16f, Gfx.PmcBotColor);
+                        break;
+                    default:
+                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 14f, Gfx.BotColor);
+                        break;
+                }
             }
         }
 
