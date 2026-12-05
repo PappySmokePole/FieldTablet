@@ -391,6 +391,7 @@ namespace FieldTablet
 
                 // Add-ons draw on top of the map and may have their own buttons, so they get every event.
                 TabletApi.DrawMapOverlays(view);
+                DrawGuide(view);
                 DrawToolbar(view);
 
                 _popupRect = Rect.zero;
@@ -640,24 +641,58 @@ namespace FieldTablet
             return hit;
         }
 
+        /// <summary>Tooltip of the bot or body closest to the mouse (within a few pixels), or null.</summary>
+        private string HoverBot(Rect view, Vector2 mouse, out Vector3 position)
+        {
+            position = default;
+            string text = null;
+            float best = 10f;
+            foreach (var bot in _bots)
+            {
+                if (bot.Player == null) continue;
+                float distance = Vector2.Distance(W2S(view, bot.Player.Position), mouse);
+                if (distance > best) continue;
+                best = distance;
+                position = bot.Player.Position;
+                text = bot.Tooltip;
+            }
+            foreach (var body in _bodies)
+            {
+                float distance = Vector2.Distance(W2S(view, body.Position), mouse);
+                if (distance > best) continue;
+                best = distance;
+                position = body.Position;
+                text = body.Tooltip;
+            }
+            return text;
+        }
+
         private void DrawHoverTooltip(Rect view)
         {
             if (_draftActive || _contextMenuOpen || _dragging) return;
             var mouse = Event.current.mousePosition;
-            if (!view.Contains(mouse) || _popupRect.Contains(mouse)) return;
+            if (!view.Contains(mouse) || _popupRect.Contains(mouse) || _guideRect.Contains(mouse)) return;
 
-            var pin = HitTest(view, mouse, out var mate);
-            object key = (object)pin ?? mate;
-            if (key == null || (pin != null && pin.Target == _selected)) return;
+            // A bot or body right under the mouse wins over a pin it stands on.
+            string botText = HoverBot(view, mouse, out var botPosition);
+            Pin pin = null;
+            Player mate = null;
+            if (botText == null)
+            {
+                pin = HitTest(view, mouse, out mate);
+                if (pin != null && pin.Target == _selected) return;
+            }
+            object key = (object)botText ?? (object)pin ?? mate; // bot text is rebuilt once a second, so it can't go stale
+            if (key == null) return;
 
-            Vector3 position = pin != null ? pin.World : mate.Position;
+            Vector3 position = botText != null ? botPosition : pin != null ? pin.World : mate.Position;
             bool withDistance = pin == null || pin.TooltipDistance;
             int meters = withDistance ? Mathf.RoundToInt(Vector3.Distance(_me.Position, position)) : -1;
             if (!ReferenceEquals(key, _hoverKey) || meters != _hoverMeters)
             {
                 _hoverKey = key;
                 _hoverMeters = meters;
-                string text = pin != null ? pin.Tooltip : TeammateInfo(mate).Name;
+                string text = botText ?? (pin != null ? pin.Tooltip : TeammateInfo(mate).Name);
                 _hoverText = withDistance ? text + "\n" + Meters(meters) + " away" : text;
                 var content = new GUIContent(_hoverText);
                 float width = Mathf.Min(320f, Gfx.Wrap.CalcSize(content).x + 24f);
@@ -678,7 +713,7 @@ namespace FieldTablet
         {
             var e = Event.current;
             var mouse = e.mousePosition;
-            bool overMap = view.Contains(mouse) && !_popupRect.Contains(mouse)
+            bool overMap = view.Contains(mouse) && !_popupRect.Contains(mouse) && !_guideRect.Contains(mouse)
                            && mouse.y < view.height - ToolbarHeight && !TabletApi.BlocksMapInput(mouse);
 
             switch (e.type)

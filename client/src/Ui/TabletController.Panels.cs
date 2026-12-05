@@ -156,6 +156,8 @@ namespace FieldTablet
             var middle = new Vector2(view.width / 2f, view.height / 2f);
             if (ToolbarButton(ref x, bar, "-", false, 34f)) Zoom(view, middle, 1f / 1.4f);
             if (ToolbarButton(ref x, bar, "+", false, 34f)) Zoom(view, middle, 1.4f);
+            x += 14f;
+            if (ToolbarButton(ref x, bar, "Guide", _showGuide, 70f)) _showGuide = !_showGuide;
 
             GUI.Label(new Rect(x + 6f, bar.y, Mathf.Max(0f, bar.xMax - x - 6f), bar.height), ToolHint(), Gfx.Small);
         }

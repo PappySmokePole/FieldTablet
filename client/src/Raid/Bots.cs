@@ -11,13 +11,14 @@ namespace FieldTablet
     {
         public Player Player;
         public BotKind Kind;
-        public string Name;
+        public string Name;     // drawn under the icon (bosses and the Goons' leader), otherwise null
+        public string Tooltip;  // "Scav: name"
     }
 
     internal struct BodyInfo
     {
         public Vector3 Position;
-        public bool WasBot;
+        public string Tooltip;  // "Body: name (Scav)"
     }
 
     /// <summary>
@@ -26,10 +27,18 @@ namespace FieldTablet
     /// </summary>
     internal static class Bots
     {
-        // The kind never changes for a player, so it is worked out once per profile.
-        private static readonly Dictionary<string, BotKind> Kinds = new Dictionary<string, BotKind>();
+        private struct Known
+        {
+            public BotKind Kind;
+            public string Type;     // "Scav", "PMC (USEC)", "Rogue", "Boss" ...
+            public string Nickname;
+            public bool Leader;
+        }
 
-        public static void Clear() => Kinds.Clear();
+        // Who a player is never changes, so it is worked out once per profile.
+        private static readonly Dictionary<string, Known> Cache = new Dictionary<string, Known>();
+
+        public static void Clear() => Cache.Clear();
 
         public static void CollectAlive(GameWorld world, Player me, HashSet<Player> humans, bool bosses, bool others, List<BotInfo> into)
         {
@@ -39,10 +48,16 @@ namespace FieldTablet
             foreach (var p in players)
             {
                 if (p == null || p == me || p.IsYourPlayer || IsHuman(p, humans)) continue;
-                var kind = KindOf(p);
-                bool isBoss = kind == BotKind.Boss || kind == BotKind.Guard || kind == BotKind.Goon;
+                var known = Identify(p);
+                bool isBoss = known.Kind == BotKind.Boss || known.Kind == BotKind.Guard || known.Kind == BotKind.Goon;
                 if (isBoss ? !bosses : !others) continue;
-                into.Add(new BotInfo { Player = p, Kind = kind, Name = kind == BotKind.Boss || (kind == BotKind.Goon && IsGoonLeader(p)) ? p.Profile?.Nickname ?? "Boss" : null });
+                into.Add(new BotInfo
+                {
+                    Player = p,
+                    Kind = known.Kind,
+                    Name = known.Kind == BotKind.Boss || known.Leader ? known.Nickname : null,
+                    Tooltip = known.Type + ": " + known.Nickname,
+                });
             }
         }
 
@@ -54,65 +69,93 @@ namespace FieldTablet
             {
                 if (p == null || p.HealthController == null || p.HealthController.IsAlive) continue;
                 var position = p.Transform != null ? p.Transform.position : p.Position;
-                into.Add(new BodyInfo { Position = position, WasBot = !IsHuman(p, humans) });
+                string who;
+                if (IsHuman(p, humans)) who = (p.Profile?.Nickname ?? "?") + " (player)";
+                else
+                {
+                    var known = Identify(p);
+                    who = known.Nickname + " (" + known.Type + ")";
+                }
+                into.Add(new BodyInfo { Position = position, Tooltip = "Body: " + who });
             }
         }
 
         private static bool IsHuman(Player p, HashSet<Player> humans) =>
             humans != null && humans.Count > 0 ? humans.Contains(p) : !p.IsAI;
 
-        private static bool IsGoonLeader(Player p) => KindOf(p) == BotKind.Goon && p.Profile?.Info?.Settings != null
-            && p.Profile.Info.Settings.Role.ToString().Equals("bossKnight", StringComparison.OrdinalIgnoreCase);
-
-        private static BotKind KindOf(Player p)
+        private static Known Identify(Player p)
         {
             string id = p.ProfileId ?? "";
-            if (Kinds.TryGetValue(id, out var kind)) return kind;
-            kind = Classify(p);
-            Kinds[id] = kind;
-            return kind;
+            if (Cache.TryGetValue(id, out var known)) return known;
+            known = Classify(p);
+            Cache[id] = known;
+            return known;
         }
 
-        private static BotKind Classify(Player p)
+        private static Known Classify(Player p)
         {
+            var known = new Known { Kind = BotKind.Scav, Type = "Scav", Nickname = "Unknown" };
             try
             {
+                string nickname = p.Profile?.Nickname;
+                if (!string.IsNullOrEmpty(nickname)) known.Nickname = nickname;
                 var info = p.Profile?.Info;
-                if (info == null) return BotKind.Scav;
+                if (info == null) return known;
                 string role = info.Settings != null ? info.Settings.Role.ToString() : "";
-                if (role.Equals("bossKnight", StringComparison.OrdinalIgnoreCase)
-                    || role.Equals("followerBigPipe", StringComparison.OrdinalIgnoreCase)
-                    || role.Equals("followerBirdEye", StringComparison.OrdinalIgnoreCase))
+
+                if (Is(role, "bossKnight") || Is(role, "followerBigPipe") || Is(role, "followerBirdEye"))
                 {
-                    return BotKind.Goon;
+                    known.Kind = BotKind.Goon;
+                    known.Type = "Goons";
+                    known.Leader = Is(role, "bossKnight");
                 }
-                if (role.StartsWith("sectant", StringComparison.OrdinalIgnoreCase)
-                    && !role.Equals("sectantPriest", StringComparison.OrdinalIgnoreCase)
-                    && !role.Equals("sectantPredvestnik", StringComparison.OrdinalIgnoreCase))
+                else if (Is(role, "sectantPriest") || Is(role, "sectantPredvestnik"))
                 {
-                    return BotKind.Cultist;
+                    known.Kind = BotKind.Boss;
+                    known.Type = "Cultist priest";
                 }
-                if (role.StartsWith("boss", StringComparison.OrdinalIgnoreCase)
-                    || role.Equals("sectantPriest", StringComparison.OrdinalIgnoreCase)
-                    || role.Equals("sectantPredvestnik", StringComparison.OrdinalIgnoreCase))
+                else if (role.StartsWith("sectant", StringComparison.OrdinalIgnoreCase))
                 {
-                    return BotKind.Boss;
+                    known.Kind = BotKind.Cultist;
+                    known.Type = "Cultist";
                 }
-                if (role.StartsWith("follower", StringComparison.OrdinalIgnoreCase))
+                else if (role.StartsWith("boss", StringComparison.OrdinalIgnoreCase))
                 {
-                    return BotKind.Guard;
+                    known.Kind = BotKind.Boss;
+                    known.Type = "Boss";
                 }
-                if (role.Equals("pmcBot", StringComparison.OrdinalIgnoreCase) || role.Equals("exUsec", StringComparison.OrdinalIgnoreCase))
+                else if (role.StartsWith("follower", StringComparison.OrdinalIgnoreCase))
                 {
-                    return BotKind.Raider;
+                    known.Kind = BotKind.Guard;
+                    known.Type = "Boss guard";
                 }
-                if (info.Side == EPlayerSide.Usec || info.Side == EPlayerSide.Bear) return BotKind.Pmc;
-                return BotKind.Scav;
+                else if (Is(role, "pmcBot"))
+                {
+                    known.Kind = BotKind.Raider;
+                    known.Type = "Raider";
+                }
+                else if (Is(role, "exUsec"))
+                {
+                    known.Kind = BotKind.Raider;
+                    known.Type = "Rogue";
+                }
+                else if (info.Side == EPlayerSide.Usec || info.Side == EPlayerSide.Bear)
+                {
+                    known.Kind = BotKind.Pmc;
+                    known.Type = info.Side == EPlayerSide.Usec ? "PMC (USEC)" : "PMC (BEAR)";
+                }
+                else if (Is(role, "marksman"))
+                {
+                    known.Type = "Scav sniper";
+                }
             }
             catch
             {
-                return BotKind.Scav;
+                // Unknown profile layout: keep it a plain scav.
             }
+            return known;
         }
+
+        private static bool Is(string role, string name) => role.Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 }

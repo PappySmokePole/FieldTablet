@@ -1,0 +1,99 @@
+using UnityEngine;
+
+namespace FieldTablet
+{
+    /// <summary>The map guide: what every icon on the map means. Toggled with the Guide button.</summary>
+    internal sealed partial class TabletController
+    {
+        private const float GuideRow = 21f;
+
+        private bool _showGuide;
+        private Rect _guideRect;
+
+        private struct GuideEntry
+        {
+            public Texture2D Icon;
+            public float Size;
+            public Color Color;
+            public bool ItemDot;
+            public string Text;
+        }
+
+        private static readonly Color GuideTeammate = Color.HSVToRGB(0.85f, 0.55f, 1f);
+
+        private static GuideEntry Entry(Texture2D icon, float size, Color color, string text, bool itemDot = false) =>
+            new GuideEntry { Icon = icon, Size = size, Color = color, Text = text, ItemDot = itemDot };
+
+        private GuideEntry[] _guideMap, _guideBots;
+
+        private void BuildGuide()
+        {
+            _guideMap = new[]
+            {
+                Entry(Gfx.ArrowAt(0f), 18f, Gfx.MeColor, "You"),
+                Entry(Gfx.ArrowAt(0f), 16f, GuideTeammate, "Teammate"),
+                Entry(Gfx.Flag, 18f, Gfx.ExtractColor, "Extract"),
+                Entry(Gfx.Diamond, 15f, Gfx.TaskColor, "Task objective"),
+                Entry(Gfx.Diamond, 15f, Gfx.TaskColor, "Task item to pick up", true),
+                Entry(Gfx.Diamond, 15f, Gfx.TaskDone, "Task objective done"),
+                Entry(Gfx.Square, 13f, Gfx.AirdropColor, "Airdrop"),
+                Entry(Gfx.Ring, 16f, Gfx.WaypointColor, "Your waypoint"),
+                Entry(Gfx.Pin, 18f, MarkerKinds.ColorOf(MarkerKinds.Rally), "Team marker (colour = type)"),
+            };
+            _guideBots = new[]
+            {
+                Entry(Gfx.Star, 20f, Gfx.BossColor, "Boss (with name)"),
+                Entry(Gfx.Square, 11f, Gfx.BossColor, "Boss guard"),
+                Entry(Gfx.Star, 17f, Gfx.GoonColor, "Goons"),
+                Entry(Gfx.Triangle, 14f, Gfx.CultistColor, "Cultist"),
+                Entry(Gfx.Diamond, 14f, Gfx.RaiderColor, "Raider or rogue"),
+                Entry(Gfx.ArrowAt(0f), 15f, Gfx.PmcBotColor, "PMC bot"),
+                Entry(Gfx.Circle, 10f, Gfx.ScavColor, "Scav"),
+                Entry(Gfx.Cross, 13f, Gfx.BodyColor, "Body"),
+            };
+        }
+
+        private void DrawGuide(Rect view)
+        {
+            if (!_showGuide)
+            {
+                _guideRect = Rect.zero;
+                return;
+            }
+            if (_guideMap == null) BuildGuide();
+
+            bool botsOff = !Settings.ShowBosses.Value && !Settings.ShowBots.Value && !Settings.ShowBodies.Value;
+            float height = 14f + 24f + _guideMap.Length * GuideRow + 10f + 24f + _guideBots.Length * GuideRow + (botsOff ? 40f : 0f) + 8f;
+            var box = _guideRect = new Rect(10f, 10f, 250f, Mathf.Min(height, view.height - ToolbarHeight - 16f));
+            GUI.Box(box, GUIContent.none, Gfx.Box);
+
+            float y = box.y + 8f;
+            y = GuideSection(box, y, "Map guide", _guideMap);
+            y += 10f;
+            y = GuideSection(box, y, "Bots and bodies", _guideBots);
+            if (botsOff)
+            {
+                GUI.Label(new Rect(box.x + 12f, y + 2f, box.width - 24f, 36f), "Off right now. Turn them on in the F12 settings (Map section).", Gfx.Wrap);
+            }
+        }
+
+        private float GuideSection(Rect box, float y, string title, GuideEntry[] entries)
+        {
+            GUI.Label(new Rect(box.x + 12f, y, box.width - 24f, 22f), title, Gfx.Small);
+            y += 24f;
+            bool repaint = Event.current.type == EventType.Repaint;
+            foreach (var entry in entries)
+            {
+                if (repaint)
+                {
+                    var center = new Vector2(box.x + 24f, y + GuideRow / 2f);
+                    Gfx.Icon(entry.Icon, center, entry.Size, entry.Color);
+                    if (entry.ItemDot) Gfx.Icon(Gfx.Square, center, entry.Size * 0.4f, Gfx.ItemDot);
+                }
+                GUI.Label(new Rect(box.x + 44f, y, box.width - 54f, GuideRow), entry.Text, Gfx.Small);
+                y += GuideRow;
+            }
+            return y;
+        }
+    }
+}
