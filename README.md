@@ -81,6 +81,8 @@ server/src/
 
 ## Changes
 
+**1.0.1**: task pins now show in every raid, not just the first one after starting the game.
+
 **1.0.0**: first public release.
 
 ## License
