@@ -21,6 +21,8 @@ namespace FieldTablet
 
         public static bool Scanned { get; private set; }
 
+        public static int Count => Zones.Count;
+
         public static bool TryGet(string id, out List<Vector3> positions) => Zones.TryGetValue(id, out positions);
 
         public static void Clear()

@@ -218,8 +218,8 @@ namespace FieldTablet
             _locationName = LocationName(_location);
             Plugin.Log.LogInfo($"Raid on {_location}, you are {MyName}.");
 
-            // Zones weren't loaded yet when the world appeared (rare): scan once more now.
-            if (ZoneIndex.Version <= 1) ZoneIndex.Scan();
+            // Zones weren't loaded yet when the world appeared (common for Fika clients): scan once more now.
+            if (ZoneIndex.Count == 0) ZoneIndex.Scan();
 
             string lower = _location.ToLowerInvariant();
             _indoorMap = lower == "laboratory" || lower.StartsWith("factory4") || lower == "labyrinth";
