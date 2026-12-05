@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -38,13 +39,14 @@ namespace FieldTablet
         public const int Pixels = 192;          // 0.25 m per pixel
         public const float LevelStep = 0.5f;    // floor heights are snapped to this
         private const int CellPixels = 8;       // 2 m cells: one quick check skips empty rooms
+        private const int RoofPixels = 4;       // roofs are checked per 1 m spot
         private const float BudgetMs = 2f;
         private const float LowCheck = 1.1f, HighCheck = 1.9f; // above the floor: hip and head height
         private const float RoofClearance = 2.2f;              // map surface this far above the floor = a roof over you
-        private const int FileVersion = 1;
+        private const int FileVersion = 2;
 
         private const byte Empty = 0, FloorFill = 1, WallLine = 2;
-        private const byte FlagRoof = 1, FlagNear = 2, FlagSolid = 4, FlagRejected = 8;
+        private const byte FlagRoof = 1, FlagNear = 2, FlagSolid = 4;
 
         private static readonly Color32 FloorColor = new Color32(232, 228, 216, 232);
         private static readonly Color32 WallColor = new Color32(30, 32, 36, 255);
@@ -66,6 +68,7 @@ namespace FieldTablet
                 {
                     try
                     {
+                        DeleteOutdated(location);
                         string path = FileOf(location, tile);
                         if (!File.Exists(path)) return;
                         var data = Unzip(File.ReadAllBytes(path));
@@ -115,16 +118,47 @@ namespace FieldTablet
         {
             const int n = Pixels;
             const float step = TileSize / n;
+            const int roofCells = n / RoofPixels;
             float floorY = tile.Level * LevelStep;
-            MarkRoofs(tile, surface, floorY, flags);
+            var candidates = RoofCandidates(tile, surface, floorY);
 
             int mask = MapBuilder.GroundRayMask();
-            var pixelHalf = new Vector3(step / 2f, 0.12f, step / 2f);
-            var cellHalf = new Vector3(CellPixels * step / 2f, 0.12f, CellPixels * step / 2f);
-            const int cells = n / CellPixels;
             var watch = new Stopwatch();
             int checks = 0;
 
+            // 1. Which 1 m spots really are indoors at this floor: a building roof above (not a tree, a car or a hill)
+            //    and a floor under you at this height (not underground, not the hall one floor down).
+            int r = 0;
+            while (r < candidates.Length)
+            {
+                if (paused())
+                {
+                    yield return null;
+                    continue;
+                }
+                watch.Restart();
+                while (r < candidates.Length && watch.Elapsed.TotalMilliseconds < BudgetMs)
+                {
+                    int cell = r++;
+                    if (!candidates[cell]) continue;
+                    int x0 = cell % roofCells * RoofPixels, z0 = cell / roofCells * RoofPixels;
+                    var at = new Vector3(tile.MinX + (x0 + RoofPixels / 2f) * step, floorY + 1f, tile.MinZ + (z0 + RoofPixels / 2f) * step);
+                    checks += 2;
+                    if (!IsRoof(at, mask) || !HasFloor(at, mask)) continue;
+                    for (int dz = 0; dz < RoofPixels; dz++)
+                    {
+                        for (int dx = 0; dx < RoofPixels; dx++) flags[(z0 + dz) * n + x0 + dx] = FlagRoof;
+                    }
+                }
+                tile.Progress = (float)r / candidates.Length * 0.25f;
+                yield return null;
+            }
+            MarkNear(flags);
+
+            // 2. Walls: solid at hip height and at head height.
+            var pixelHalf = new Vector3(step / 2f, 0.12f, step / 2f);
+            var cellHalf = new Vector3(CellPixels * step / 2f, 0.12f, CellPixels * step / 2f);
+            const int cells = n / CellPixels;
             int c = 0;
             while (c < cells * cells)
             {
@@ -139,25 +173,19 @@ namespace FieldTablet
                     int x0 = c % cells * CellPixels, z0 = c / cells * CellPixels;
                     c++;
 
-                    int roofAt = -1;
                     bool near = false;
-                    for (int dz = 0; dz < CellPixels; dz++)
+                    for (int dz = 0; dz < CellPixels && !near; dz++)
                     {
                         for (int dx = 0; dx < CellPixels; dx++)
                         {
-                            int i = (z0 + dz) * n + x0 + dx;
-                            if ((flags[i] & FlagNear) != 0) near = true;
-                            if (roofAt < 0 && (flags[i] & FlagRoof) != 0) roofAt = i;
+                            if ((flags[(z0 + dz) * n + x0 + dx] & FlagNear) != 0)
+                            {
+                                near = true;
+                                break;
+                            }
                         }
                     }
                     if (!near) continue;
-
-                    // The map surface is above you here, but is it a roof or a tree? One ray up tells.
-                    if (roofAt >= 0 && !IsRoof(new Vector3(tile.MinX + (roofAt % n + 0.5f) * step, floorY + 1f, tile.MinZ + (roofAt / n + 0.5f) * step), mask))
-                    {
-                        Reject(flags, x0, z0);
-                        continue;
-                    }
 
                     var cellCenter = new Vector3(tile.MinX + (x0 + CellPixels / 2f) * step, floorY + LowCheck, tile.MinZ + (z0 + CellPixels / 2f) * step);
                     checks++;
@@ -178,34 +206,67 @@ namespace FieldTablet
                         }
                     }
                 }
-                tile.Progress = (float)c / (cells * cells) * 0.95f;
+                tile.Progress = 0.25f + (float)c / (cells * cells) * 0.7f;
                 yield return null;
             }
             Plugin.Log.LogInfo($"Building walls worked out for one area ({checks} checks).");
         }
 
-        /// <summary>Marks pixels where the saved map's surface is well above this floor (roofed), and a 1 m band around them.</summary>
-        private static void MarkRoofs(WallTile tile, MapData surface, float floorY, byte[] flags)
+        /// <summary>
+        /// Quick first pass from the saved map, no physics: 1 m spots where the map surface is well above this floor
+        /// and the ground (terrain) is below it. Rules out open ground, roads, cars and hillsides.
+        /// </summary>
+        private static bool[] RoofCandidates(WallTile tile, MapData surface, float floorY)
         {
-            const int n = Pixels;
-            const float step = TileSize / n;
+            const int cells = Pixels / RoofPixels;
+            const float size = TileSize / cells;
+            var result = new bool[cells * cells];
             var heights = surface.Heights;
-            if (heights == null) return;
-            for (int z = 0; z < n; z++)
+            if (heights == null) return result;
+            var terrains = Terrain.activeTerrains;
+            for (int z = 0; z < cells; z++)
             {
-                int sy = (int)((tile.MinZ + (z + 0.5f) * step - surface.MinZ) / surface.SizeZ * surface.Height);
+                float wz = tile.MinZ + (z + 0.5f) * size;
+                int sy = (int)((wz - surface.MinZ) / surface.SizeZ * surface.Height);
                 if (sy < 0 || sy >= surface.Height) continue;
-                for (int x = 0; x < n; x++)
+                for (int x = 0; x < cells; x++)
                 {
-                    int sx = (int)((tile.MinX + (x + 0.5f) * step - surface.MinX) / surface.SizeX * surface.Width);
+                    float wx = tile.MinX + (x + 0.5f) * size;
+                    int sx = (int)((wx - surface.MinX) / surface.SizeX * surface.Width);
                     if (sx < 0 || sx >= surface.Width) continue;
                     float h = heights[sy * surface.Width + sx];
-                    if (!float.IsNaN(h) && h > floorY + RoofClearance) flags[z * n + x] = FlagRoof;
+                    if (float.IsNaN(h) || h < floorY + RoofClearance || h > floorY + 80f) continue;
+                    float ground = TerrainY(terrains, wx, wz);
+                    if (!float.IsNaN(ground) && (ground > floorY + 0.8f || h - ground < RoofClearance)) continue;
+                    result[z * cells + x] = true;
                 }
             }
+            return result;
+        }
 
-            // Outer walls can stand just outside the roof line seen from above.
-            const int band = 4;
+        private static float TerrainY(Terrain[] terrains, float x, float z)
+        {
+            if (terrains == null) return float.NaN;
+            foreach (var terrain in terrains)
+            {
+                if (terrain == null || terrain.terrainData == null) continue;
+                var origin = terrain.transform.position;
+                var size = terrain.terrainData.size;
+                if (x < origin.x || z < origin.z || x > origin.x + size.x || z > origin.z + size.z) continue;
+                return origin.y + terrain.SampleHeight(new Vector3(x, 0f, z));
+            }
+            return float.NaN;
+        }
+
+        /// <summary>Something to stand on at this floor's height (from about 1 m above it down to 0.6 m below).</summary>
+        private static bool HasFloor(Vector3 from, int mask) =>
+            Physics.Raycast(from, Vector3.down, 1.6f, mask, QueryTriggerInteraction.Ignore);
+
+        /// <summary>Walls are looked for under roofs and half a metre past them (outer walls under the eaves line).</summary>
+        private static void MarkNear(byte[] flags)
+        {
+            const int n = Pixels;
+            const int band = 2;
             for (int z = 0; z < n; z++)
             {
                 for (int x = 0; x < n; x++)
@@ -244,24 +305,17 @@ namespace FieldTablet
             return !Surface.IsVegetation(SurfaceProbe.NameChain(hit.collider));
         }
 
-        private static void Reject(byte[] flags, int x0, int z0)
-        {
-            for (int dz = 0; dz < CellPixels; dz++)
-            {
-                for (int dx = 0; dx < CellPixels; dx++) flags[(z0 + dz) * Pixels + x0 + dx] |= FlagRejected;
-            }
-        }
-
         /// <summary>
-        /// Turns probe results into floor and wall pixels. Solid areas thicker than ~1.75 m both ways (rock, a hill,
-        /// a building whose floor is lower than yours) keep only their outline, so they don't become black blobs.
+        /// Turns probe results into floor and wall pixels. Solid areas thicker than ~1.75 m both ways (a rock, a
+        /// hill) keep only their outline, and small loose bits (lockers, shelves, debris under 2 m) are dropped,
+        /// so what's left reads as walls.
         /// </summary>
         private static byte[] Classify(byte[] flags)
         {
             const int n = Pixels;
             const int thick = 7;
             var solid = new bool[n * n];
-            for (int i = 0; i < solid.Length; i++) solid[i] = (flags[i] & FlagSolid) != 0 && (flags[i] & FlagRejected) == 0;
+            for (int i = 0; i < solid.Length; i++) solid[i] = (flags[i] & FlagSolid) != 0;
 
             var runX = new int[n * n];
             var runZ = new int[n * n];
@@ -298,6 +352,7 @@ namespace FieldTablet
                     wall[i] = runX[i] < thick || runZ[i] < thick || HasOpenNeighbour(solid, x, z);
                 }
             }
+            DropSmallPieces(wall);
 
             var classes = new byte[n * n];
             for (int z = 0; z < n; z++)
@@ -308,11 +363,54 @@ namespace FieldTablet
                     // Walls two pixels wide (0.5 m) so thin walls still read when zoomed out.
                     bool isWall = wall[i] || (x > 0 && wall[i - 1]) || (z > 0 && wall[i - n]);
                     if (isWall) classes[i] = WallLine;
-                    else if ((flags[i] & FlagRoof) != 0 && (flags[i] & FlagRejected) == 0) classes[i] = FloorFill;
+                    else if ((flags[i] & FlagRoof) != 0) classes[i] = FloorFill;
                     else classes[i] = Empty;
                 }
             }
             return classes;
+        }
+
+        /// <summary>Removes connected wall pieces that fit in a 2 m box, unless they run off the tile edge.</summary>
+        private static void DropSmallPieces(bool[] wall)
+        {
+            const int n = Pixels;
+            const int minExtent = 8;
+            var seen = new bool[n * n];
+            var stack = new Stack<int>();
+            var piece = new List<int>();
+            for (int start = 0; start < wall.Length; start++)
+            {
+                if (!wall[start] || seen[start]) continue;
+                piece.Clear();
+                seen[start] = true;
+                stack.Push(start);
+                int minX = n, maxX = -1, minZ = n, maxZ = -1;
+                while (stack.Count > 0)
+                {
+                    int i = stack.Pop();
+                    piece.Add(i);
+                    int x = i % n, z = i / n;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (z < minZ) minZ = z;
+                    if (z > maxZ) maxZ = z;
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int xx = x + dx, zz = z + dz;
+                            if (xx < 0 || zz < 0 || xx >= n || zz >= n) continue;
+                            int j = zz * n + xx;
+                            if (!wall[j] || seen[j]) continue;
+                            seen[j] = true;
+                            stack.Push(j);
+                        }
+                    }
+                }
+                bool atEdge = minX == 0 || minZ == 0 || maxX == n - 1 || maxZ == n - 1;
+                if (atEdge || maxX - minX + 1 >= minExtent || maxZ - minZ + 1 >= minExtent) continue;
+                foreach (int i in piece) wall[i] = false;
+            }
         }
 
         private static bool HasOpenNeighbour(bool[] solid, int x, int z)
@@ -359,6 +457,25 @@ namespace FieldTablet
                     Plugin.Log.LogWarning("Could not save building walls: " + ex.Message);
                 }
             });
+        }
+
+        private static readonly HashSet<string> Tidied = new HashSet<string>();
+
+        /// <summary>Removes this map's wall files from older versions of this feature (only in the interiors folder).</summary>
+        private static void DeleteOutdated(string location)
+        {
+            lock (Tidied)
+            {
+                if (!Tidied.Add(location)) return;
+            }
+            string folder = Folder(location);
+            if (!Directory.Exists(folder)) return;
+            string current = $"_w{FileVersion}.bin";
+            foreach (var file in Directory.GetFiles(folder, "*.bin"))
+            {
+                if (file.EndsWith(current, StringComparison.Ordinal)) continue;
+                try { File.Delete(file); } catch { /* in use: harmless */ }
+            }
         }
 
         private static byte[] Unzip(byte[] data)
