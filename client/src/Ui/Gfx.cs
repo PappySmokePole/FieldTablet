@@ -9,7 +9,7 @@ namespace FieldTablet
     /// </summary>
     internal static class Gfx
     {
-        public static Texture2D White, Circle, Ring, Arrow, Diamond, Square, Pin, Flag;
+        public static Texture2D White, Circle, Ring, Arrow, Diamond, Square, Pin, Flag, Star, Triangle, Cross;
         private static Texture2D _bezel, _panel, _button, _buttonHover, _buttonOn, _field;
 
         public static GUIStyle Title, Label, Small, Tiny, Header, HeaderWrap, Wrap, DescWrap, ObjWrap, ObjDoneWrap;
@@ -24,10 +24,13 @@ namespace FieldTablet
         public static readonly Color MeColor = new Color(0.30f, 0.85f, 1.00f);
         public static readonly Color WaypointColor = new Color(0.40f, 1.00f, 0.55f);
         public static readonly Color ExtractColor = new Color(0.55f, 0.95f, 0.55f);
-        public static readonly Color BotColor = new Color(1.00f, 0.78f, 0.45f);
+        public static readonly Color ScavColor = new Color(1.00f, 0.85f, 0.55f);
         public static readonly Color PmcBotColor = new Color(1.00f, 0.50f, 0.10f);
+        public static readonly Color RaiderColor = new Color(1.00f, 0.68f, 0.20f);
+        public static readonly Color CultistColor = new Color(0.55f, 0.85f, 0.45f);
+        public static readonly Color GoonColor = new Color(0.45f, 0.70f, 1.00f);
         public static readonly Color BossColor = new Color(0.85f, 0.45f, 1.00f);
-        public static readonly Color BodyColor = new Color(0.75f, 0.75f, 0.75f, 0.85f);
+        public static readonly Color BodyColor = new Color(0.80f, 0.80f, 0.80f, 0.9f);
         public static readonly Color AirdropColor = new Color(1.00f, 0.60f, 0.05f);
         public static readonly Color LinkDown = new Color(1.00f, 0.55f, 0.15f);
         public static readonly Color LinkUp = new Color(0.35f, 0.90f, 0.50f);
@@ -132,6 +135,9 @@ namespace FieldTablet
                 _arrows[i] = Shape(64, (x, y) => ArrowAlpha(x * cos - y * sin, x * sin + y * cos));
             }
             Pin = Shape(64, PinAlpha);
+            Star = Shape(64, StarAlpha);
+            Triangle = Shape(64, (x, y) => Mathf.Clamp01(Mathf.Min((y + 0.75f) * 32f, ((0.9f - y) * 0.55f - Mathf.Abs(x)) * 32f)));
+            Cross = Shape(64, (x, y) => Mathf.Clamp01((0.2f - Mathf.Min(Mathf.Abs(x - y), Mathf.Abs(x + y)) * 0.7071f) * 32f) * Mathf.Clamp01((0.8f - Mathf.Max(Mathf.Abs(x), Mathf.Abs(y))) * 32f));
             Flag = Shape(64, FlagAlpha);
             _bezel = RoundRect(48, 18, new Color(0.10f, 0.11f, 0.11f, 0.98f), new Color(0.24f, 0.27f, 0.26f, 1f), 3);
             _panel = RoundRect(32, 8, new Color(0.07f, 0.09f, 0.09f, 0.94f), new Color(0.20f, 0.26f, 0.25f, 1f), 1);
@@ -150,6 +156,16 @@ namespace FieldTablet
                        * Mathf.Clamp01((0.9f - y) * 32f) * Mathf.Clamp01((y + 0.9f) * 32f);
             float notch = Mathf.Clamp01((-0.45f + Mathf.Abs(x) * 0.9f - y) * 32f);
             return Mathf.Clamp01(body - notch);
+        }
+
+        private static float StarAlpha(float x, float y)
+        {
+            // Five-pointed star: radius swings between the inner and outer points with the angle.
+            float r = Mathf.Sqrt(x * x + y * y);
+            float angle = Mathf.Atan2(x, y);
+            float sector = Mathf.Repeat(angle, Mathf.PI * 2f / 5f) / (Mathf.PI * 2f / 5f); // 0..1 across one point
+            float edge = Mathf.Lerp(0.42f, 0.95f, Mathf.Abs(sector * 2f - 1f));
+            return Mathf.Clamp01((edge - r) * 24f);
         }
 
         private static float PinAlpha(float x, float y)

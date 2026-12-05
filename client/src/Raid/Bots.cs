@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace FieldTablet
 {
-    internal enum BotKind { Scav, Pmc, Raider, Boss, Guard }
+    internal enum BotKind { Scav, Pmc, Raider, Cultist, Boss, Guard, Goon }
 
     internal struct BotInfo
     {
@@ -40,9 +40,9 @@ namespace FieldTablet
             {
                 if (p == null || p == me || p.IsYourPlayer || IsHuman(p, humans)) continue;
                 var kind = KindOf(p);
-                bool isBoss = kind == BotKind.Boss || kind == BotKind.Guard;
+                bool isBoss = kind == BotKind.Boss || kind == BotKind.Guard || kind == BotKind.Goon;
                 if (isBoss ? !bosses : !others) continue;
-                into.Add(new BotInfo { Player = p, Kind = kind, Name = kind == BotKind.Boss ? p.Profile?.Nickname ?? "Boss" : null });
+                into.Add(new BotInfo { Player = p, Kind = kind, Name = kind == BotKind.Boss || (kind == BotKind.Goon && IsGoonLeader(p)) ? p.Profile?.Nickname ?? "Boss" : null });
             }
         }
 
@@ -61,6 +61,9 @@ namespace FieldTablet
         private static bool IsHuman(Player p, HashSet<Player> humans) =>
             humans != null && humans.Count > 0 ? humans.Contains(p) : !p.IsAI;
 
+        private static bool IsGoonLeader(Player p) => KindOf(p) == BotKind.Goon && p.Profile?.Info?.Settings != null
+            && p.Profile.Info.Settings.Role.ToString().Equals("bossKnight", StringComparison.OrdinalIgnoreCase);
+
         private static BotKind KindOf(Player p)
         {
             string id = p.ProfileId ?? "";
@@ -77,14 +80,25 @@ namespace FieldTablet
                 var info = p.Profile?.Info;
                 if (info == null) return BotKind.Scav;
                 string role = info.Settings != null ? info.Settings.Role.ToString() : "";
+                if (role.Equals("bossKnight", StringComparison.OrdinalIgnoreCase)
+                    || role.Equals("followerBigPipe", StringComparison.OrdinalIgnoreCase)
+                    || role.Equals("followerBirdEye", StringComparison.OrdinalIgnoreCase))
+                {
+                    return BotKind.Goon;
+                }
+                if (role.StartsWith("sectant", StringComparison.OrdinalIgnoreCase)
+                    && !role.Equals("sectantPriest", StringComparison.OrdinalIgnoreCase)
+                    && !role.Equals("sectantPredvestnik", StringComparison.OrdinalIgnoreCase))
+                {
+                    return BotKind.Cultist;
+                }
                 if (role.StartsWith("boss", StringComparison.OrdinalIgnoreCase)
                     || role.Equals("sectantPriest", StringComparison.OrdinalIgnoreCase)
                     || role.Equals("sectantPredvestnik", StringComparison.OrdinalIgnoreCase))
                 {
                     return BotKind.Boss;
                 }
-                if (role.StartsWith("follower", StringComparison.OrdinalIgnoreCase)
-                    || role.StartsWith("sectant", StringComparison.OrdinalIgnoreCase))
+                if (role.StartsWith("follower", StringComparison.OrdinalIgnoreCase))
                 {
                     return BotKind.Guard;
                 }

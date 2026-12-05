@@ -503,7 +503,7 @@ namespace FieldTablet
             foreach (var body in _bodies)
             {
                 var point = W2S(view, body.Position);
-                if (OnScreen(view, point)) Gfx.Icon(Gfx.Square, point, 9f, Gfx.BodyColor);
+                if (OnScreen(view, point)) Gfx.Icon(Gfx.Cross, point, 13f, Gfx.BodyColor);
             }
             foreach (var bot in _bots)
             {
@@ -511,22 +511,41 @@ namespace FieldTablet
                 if (player == null) continue;
                 var point = W2S(view, player.Position);
                 if (!OnScreen(view, point)) continue;
+                Color color;
                 switch (bot.Kind)
                 {
                     case BotKind.Boss:
-                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 22f, Gfx.BossColor);
-                        Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + 11f, 180f, 18f), bot.Name, Gfx.MapLabel, Gfx.BossColor);
+                        color = Gfx.BossColor;
+                        Gfx.Icon(Gfx.Star, point, 26f, color);
+                        break;
+                    case BotKind.Goon:
+                        color = Gfx.GoonColor;
+                        Gfx.Icon(Gfx.Star, point, bot.Name != null ? 24f : 18f, color);
                         break;
                     case BotKind.Guard:
-                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 16f, Gfx.BossColor);
+                        color = Gfx.BossColor;
+                        Gfx.Icon(Gfx.Square, point, 12f, color);
+                        break;
+                    case BotKind.Cultist:
+                        color = Gfx.CultistColor;
+                        Gfx.Icon(Gfx.Triangle, point, 15f, color);
+                        break;
+                    case BotKind.Raider:
+                        color = Gfx.RaiderColor;
+                        Gfx.Icon(Gfx.Diamond, point, 15f, color);
                         break;
                     case BotKind.Pmc:
-                    case BotKind.Raider:
-                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 16f, Gfx.PmcBotColor);
+                        color = Gfx.PmcBotColor;
+                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 17f, color);
                         break;
                     default:
-                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 14f, Gfx.BotColor);
+                        color = Gfx.ScavColor;
+                        Gfx.Icon(Gfx.Circle, point, 10f, color);
                         break;
+                }
+                if (bot.Name != null)
+                {
+                    Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + 12f, 180f, 18f), bot.Name, Gfx.MapLabel, color);
                 }
             }
         }
