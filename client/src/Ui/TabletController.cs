@@ -44,6 +44,8 @@ namespace FieldTablet
         // Maps
         private MapData _surface;
         private bool _surfaceLoading;
+        private float _surfaceRetryAt = -1f;   // map area not known yet (slow raid load): try again at this time
+        private float _surfaceGiveUpAt;
         private float _topY;
         private bool _indoorMap;           // Labs, Factory: offer per-floor maps
         private bool _floorMode;
@@ -140,6 +142,7 @@ namespace FieldTablet
                 _extracts.RefreshIfChanged();
                 RefreshAirdrops();
                 RefreshTeammates();
+                if (_surfaceRetryAt >= 0f && Time.time >= _surfaceRetryAt && _surface == null && !_surfaceLoading) BuildSurface();
             }
             if (_open && Time.time >= _nextQuestRefresh)
             {
@@ -241,6 +244,7 @@ namespace FieldTablet
                 }
                 else
                 {
+                    _surfaceGiveUpAt = Time.time + 180f;
                     BuildSurface();
                 }
             }));
@@ -282,6 +286,7 @@ namespace FieldTablet
             _floor = null;
             _floorMode = _indoorMap = false;
             _surfaceLoading = false;
+            _surfaceRetryAt = -1f;
 
             _quests.Clear();
             _questRequest = null;
@@ -479,11 +484,23 @@ namespace FieldTablet
 
         private void BuildSurface()
         {
-            if (!MapBounds.Compute(_world, out float minX, out float minZ, out float maxX, out float maxZ, out _topY))
+            // Wait up to a minute for the extracts to load; after that take what the level has.
+            bool needExtracts = Time.time < _surfaceGiveUpAt - 120f;
+            if (!MapBounds.Compute(_world, needExtracts, out float minX, out float minZ, out float maxX, out float maxZ, out _topY))
             {
-                Plugin.Log.LogWarning("Could not work out the map area for " + _location);
+                if (Time.time < _surfaceGiveUpAt)
+                {
+                    if (_surfaceRetryAt < 0f) Plugin.Log.LogInfo("Map area for " + _location + " not loaded yet, trying again shortly.");
+                    _surfaceRetryAt = Time.time + 5f;
+                }
+                else
+                {
+                    _surfaceRetryAt = -1f;
+                    Plugin.Log.LogWarning("Could not work out the map area for " + _location);
+                }
                 return;
             }
+            _surfaceRetryAt = -1f;
             int resolution = Settings.MapResolution.Value;
             _surface = NewMapData(minX, minZ, maxX - minX, maxZ - minZ, resolution);
             Plugin.Log.LogInfo($"Drawing {_location} map {_surface.Width}x{_surface.Height} over {_surface.SizeX:0}x{_surface.SizeZ:0} m (first time only).");

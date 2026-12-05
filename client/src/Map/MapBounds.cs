@@ -8,11 +8,12 @@ namespace FieldTablet
     /// <summary>Works out the playable area of a level from things the game already keeps lists of.</summary>
     internal static class MapBounds
     {
-        public static bool Compute(GameWorld world, out float minX, out float minZ, out float maxX, out float maxZ, out float topY)
+        public static bool Compute(GameWorld world, bool needExtracts, out float minX, out float minZ, out float maxX, out float maxZ, out float topY)
         {
             var xs = new List<float>(4096);
             var zs = new List<float>(4096);
             var ys = new List<float>(4096);
+            int extracts = 0;
 
             void Add(Vector3 p)
             {
@@ -32,7 +33,7 @@ namespace FieldTablet
                 var exfils = world.ExfiltrationController;
                 if (exfils?.ExfiltrationPoints != null)
                 {
-                    foreach (var point in exfils.ExfiltrationPoints) if (point != null) Add(point.transform.position);
+                    foreach (var point in exfils.ExfiltrationPoints) if (point != null) { Add(point.transform.position); extracts++; }
                 }
                 if (exfils?.ScavExfiltrationPoints != null)
                 {
@@ -48,7 +49,9 @@ namespace FieldTablet
                 Plugin.Log.LogWarning("Map area: " + ex.Message);
             }
 
-            if (xs.Count < 8)
+            // Extracts sit at the edges of the level, so without them the area comes out too small. On a slow
+            // load they can still be missing here; the caller tries again a little later.
+            if (xs.Count < 8 || (needExtracts && extracts == 0))
             {
                 minX = minZ = maxX = maxZ = topY = 0f;
                 return false;
