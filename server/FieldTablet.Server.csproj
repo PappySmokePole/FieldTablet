@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PappySmokePole.FieldTablet.Server</AssemblyName>
     <RootNamespace>FieldTablet.Server</RootNamespace>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <!-- Folder with the SPT server DLLs (the one with SPT.Server.exe). Override with -p:SptServerDir=... -->

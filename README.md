@@ -13,6 +13,12 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 - **Waypoints** only you see, and **team markers** everyone in the raid sees (named, six types).
   Right-click or double-click the map for a quick menu: *Set waypoint*, *Set team waypoint*, or a named marker.
   Waypoints and markers also show in the world with their distance when the tablet is closed.
+- **Building interiors**: inside a building the map shows the walls around you at your floor, like an evacuation
+  plan. Worked out the first time you're in each spot, then saved. On by default, turn it off in F12.
+- **Bodies** where players and bots died (grey X). On by default.
+- **Bosses and bots** (scavs, PMC bots, raiders, cultists, Goons), each with its own icon. These are **off by
+  default**. Turn on *Show bosses* and *Show other bots* in F12 under *3. Map* if you want them.
+  Hover any icon to see who it is, and hit *Guide* on the toolbar for what every icon means.
 
 Works solo and in Fika co-op. Fika is optional.
 
@@ -37,7 +43,7 @@ runs the SPT server. A Fika headless client does not need it.
 | Click a pin | details, and a button to put a waypoint on it |
 | Right-click or double-click the map | menu: set waypoint, set team waypoint, named team marker |
 | Right-click your own waypoint or marker | remove it |
-| Toolbar | *Waypoint* and *Team marker* tools, *Center on me*, *Follow*, zoom, and *Surface / This floor* on indoor maps |
+| Toolbar | *Waypoint* and *Team marker* tools, *Center on me*, *Follow*, zoom, *Guide*, and *Surface / This floor* on indoor maps |
 | `Esc` | close the menu, popup or tablet |
 
 All settings are in the BepInEx F12 menu under **PappySmokePole-FieldTablet**.
@@ -80,6 +86,10 @@ server/src/
 ```
 
 ## Changes
+
+**1.1.0**: building interiors (walls at your floor when you're inside), bodies on the map, and bosses and bots
+with their own icons. Bosses and bots are off by default, turn them on in F12 if you want them. Hover an icon to see
+who it is, and there's a Guide button that explains every icon.
 
 **1.0.2**: the map now gets drawn on slow-loading games too (it used to give up if the raid was still loading).
 
