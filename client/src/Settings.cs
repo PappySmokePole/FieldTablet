@@ -54,11 +54,11 @@ namespace FieldTablet
                 "Shows bosses (with their name) and their guards on the map while it's open. Off by default.");
             ShowBots = cfg.Bind(map, "Show other bots", false,
                 "Shows scavs, PMC bots, raiders and rogues on the map while it's open. Off by default.");
-            ShowBodies = cfg.Bind(map, "Show bodies", false,
-                "Shows where players and bots died. Off by default.");
-            ShowInteriors = cfg.Bind(map, "Show building interiors", false,
+            ShowBodies = cfg.Bind(map, "Show bodies", true,
+                "Shows where players and bots died.");
+            ShowInteriors = cfg.Bind(map, "Show building interiors", true,
                 "When you open the tablet under a roof, shows the walls of the buildings around you at your floor's height, " +
-                "like an evacuation plan. Worked out the first time you're in each spot, then saved. Off by default.");
+                "like an evacuation plan. Worked out the first time you're in each spot, then saved.");
             MapResolution = cfg.Bind(map, "Map detail (pixels)", 2048, new ConfigDescription(
                 "Pixels on the long side of the generated map. 2048 is about 1 m per pixel on the big maps. Higher is sharper " +
                 "but takes longer to draw the first time on each map (then it is saved).",
