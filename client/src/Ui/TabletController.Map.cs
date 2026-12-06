@@ -24,6 +24,7 @@ namespace FieldTablet
         private sealed class Pin
         {
             public Vector3 World;
+            public MarkerType Type;
             public float IconLift;      // icon drawn this many pixels above the point (map pins stand on their tip)
             public Texture2D Icon;
             public float Size;
@@ -185,7 +186,8 @@ namespace FieldTablet
 
         private void RebuildPinsIfChanged()
         {
-            int settings = (Settings.ShowExtracts.Value ? 1 : 0) | (Settings.ShowAirdrops.Value ? 2 : 0) | (Settings.ShowAirdropsInWorld.Value ? 4 : 0);
+            int settings = (Settings.ShowExtracts.Value ? 1 : 0) | (Settings.ShowAirdrops.Value ? 2 : 0) | (Settings.ShowAirdropsInWorld.Value ? 4 : 0)
+                           | (Settings.ShowTaskNames.Value ? 8 : 0);
             if (!_pinsDirty
                 && _pinQuests == _quests.Version && _pinExtracts == _extracts.Version && _pinMarkers == _markers.Version
                 && _pinWaypoints == _waypointVersion && _pinAirdrops == _airdropVersion && _pinSettings == settings
@@ -222,6 +224,7 @@ namespace FieldTablet
                 _pins.Add(new Pin
                 {
                     World = extract.Position,
+                    Type = MarkerType.Extract,
                     Icon = Gfx.Flag,
                     Size = 20f,
                     Color = Gfx.ExtractColor,
@@ -253,6 +256,7 @@ namespace FieldTablet
                         _pins.Add(new Pin
                         {
                             World = position,
+                            Type = MarkerType.Task,
                             Icon = Gfx.Diamond,
                             Size = focused ? 24f : 18f,
                             Color = color,
@@ -260,7 +264,7 @@ namespace FieldTablet
                             Label = quest.name,
                             LabelColor = color,
                             LabelOffset = -19f,
-                            LabelMinZoom = focused ? 0f : 2.5f,
+                            LabelMinZoom = focused || Settings.ShowTaskNames.Value ? 0f : 2.5f,
                             HitRadius = 12f,
                             Target = new ObjectiveRef { Quest = quest, Objective = objective, Position = position },
                             Tooltip = tooltip,
@@ -278,6 +282,7 @@ namespace FieldTablet
                 _pins.Add(new Pin
                 {
                     World = drop.Position,
+                    Type = MarkerType.Airdrop,
                     Icon = Gfx.Square,
                     Size = 18f,
                     Color = Gfx.AirdropColor,
@@ -306,6 +311,7 @@ namespace FieldTablet
                 _pins.Add(new Pin
                 {
                     World = marker.Position,
+                    Type = MarkerType.TeamMarker,
                     IconLift = 12f,
                     Icon = Gfx.Pin,
                     Size = 28f,
@@ -330,6 +336,7 @@ namespace FieldTablet
                 _pins.Add(new Pin
                 {
                     World = waypoint.Position,
+                    Type = MarkerType.Waypoint,
                     Icon = Gfx.Ring,
                     Size = 24f,
                     Color = Gfx.WaypointColor,
@@ -354,7 +361,7 @@ namespace FieldTablet
             bool mapReady = map != null && map.Ready && map.Texture != null;
 
             if (mapReady && !_viewInit) CenterOn(_me.Position);
-            if (_follow)
+            if (_follow || _peeking)
             {
                 _camX = _me.Position.x;
                 _camZ = _me.Position.z;
@@ -400,8 +407,8 @@ namespace FieldTablet
                 else if (_draftActive) DrawDraftPopup(view);
                 else if (_selected != null) DrawSelectedPopup(view);
 
-                if (mapReady) HandleMapInput(view, map);
-                if (repaint && mapReady) DrawHoverTooltip(view);
+                if (mapReady && !_peeking) HandleMapInput(view, map);
+                if (repaint && mapReady && !_peeking) DrawHoverTooltip(view);
             }
             finally
             {
@@ -483,12 +490,16 @@ namespace FieldTablet
             {
                 var point = W2S(view, pin.World);
                 if (!OnScreen(view, point)) continue;
-                var iconAt = new Vector2(point.x, point.y - pin.IconLift);
-                Gfx.Icon(pin.Icon, iconAt, pin.Size, pin.Color);
-                if (pin.ItemDot) Gfx.Icon(Gfx.Square, iconAt, pin.Size * 0.4f, Gfx.ItemDot);
+                float scale = MarkerStyle.Scale(pin.Type);
+                var iconAt = new Vector2(point.x, point.y - pin.IconLift * scale);
+                if (!DrawCustom(pin.Type, null, iconAt, pin.Size * scale, pin.Color))
+                {
+                    Gfx.Icon(pin.Icon, iconAt, pin.Size * scale, pin.Color);
+                    if (pin.ItemDot) Gfx.Icon(Gfx.Square, iconAt, pin.Size * scale * 0.4f, Gfx.ItemDot);
+                }
                 if (pin.Label != null && _ppm >= pin.LabelMinZoom)
                 {
-                    Gfx.ShadowLabel(new Rect(point.x - 110f, point.y + pin.LabelOffset - 9f, 220f, 18f), pin.Label, Gfx.MapLabel, pin.LabelColor);
+                    Gfx.ShadowLabel(new Rect(point.x - 110f, point.y + pin.LabelOffset * scale - 9f, 220f, 18f), pin.Label, Gfx.MapLabel, pin.LabelColor);
                 }
             }
 
@@ -502,10 +513,12 @@ namespace FieldTablet
 
         private void DrawBots(Rect view)
         {
+            float bodySize = 13f * MarkerStyle.Scale(MarkerType.Body);
             foreach (var body in _bodies)
             {
                 var point = W2S(view, body.Position);
-                if (OnScreen(view, point)) Gfx.Icon(Gfx.Cross, point, 13f, Gfx.BodyColor);
+                if (!OnScreen(view, point)) continue;
+                if (!DrawCustom(MarkerType.Body, null, point, bodySize, Gfx.BodyColor)) Gfx.Icon(Gfx.Cross, point, bodySize, Gfx.BodyColor);
             }
             foreach (var bot in _bots)
             {
@@ -513,68 +526,76 @@ namespace FieldTablet
                 if (player == null) continue;
                 var point = W2S(view, player.Position);
                 if (!OnScreen(view, point)) continue;
+                Texture2D icon;
+                float size;
                 Color color;
+                MarkerType type;
                 switch (bot.Kind)
                 {
-                    case BotKind.Boss:
-                        color = Gfx.BossColor;
-                        Gfx.Icon(Gfx.Star, point, 26f, color);
-                        break;
-                    case BotKind.Goon:
-                        color = Gfx.GoonColor;
-                        Gfx.Icon(Gfx.Star, point, bot.Name != null ? 24f : 18f, color);
-                        break;
-                    case BotKind.Guard:
-                        color = Gfx.BossColor;
-                        Gfx.Icon(Gfx.Square, point, 12f, color);
-                        break;
-                    case BotKind.Cultist:
-                        color = Gfx.CultistColor;
-                        Gfx.Icon(Gfx.Triangle, point, 15f, color);
-                        break;
-                    case BotKind.Raider:
-                        color = Gfx.RaiderColor;
-                        Gfx.Icon(Gfx.Diamond, point, 15f, color);
-                        break;
-                    case BotKind.Pmc:
-                        color = Gfx.PmcBotColor;
-                        Gfx.Icon(Gfx.ArrowAt(Yaw(player)), point, 17f, color);
-                        break;
-                    default:
-                        color = Gfx.ScavColor;
-                        Gfx.Icon(Gfx.Circle, point, 10f, color);
-                        break;
+                    case BotKind.Boss: type = MarkerType.Boss; icon = Gfx.Star; size = 26f; color = Gfx.BossColor; break;
+                    case BotKind.Goon: type = MarkerType.Goon; icon = Gfx.Star; size = bot.Name != null ? 24f : 18f; color = Gfx.GoonColor; break;
+                    case BotKind.Guard: type = MarkerType.Guard; icon = Gfx.Square; size = 12f; color = Gfx.BossColor; break;
+                    case BotKind.Cultist: type = MarkerType.Cultist; icon = Gfx.Triangle; size = 15f; color = Gfx.CultistColor; break;
+                    case BotKind.Raider: type = MarkerType.Raider; icon = Gfx.Diamond; size = 15f; color = Gfx.RaiderColor; break;
+                    case BotKind.Pmc: type = MarkerType.Pmc; icon = Gfx.ArrowAt(Yaw(player)); size = 17f; color = Gfx.PmcBotColor; break;
+                    case BotKind.Faction: type = MarkerType.Faction; icon = Gfx.Hexagon; size = 15f; color = MarkerStyle.FactionColor(bot.Faction); break;
+                    default: type = MarkerType.Scav; icon = Gfx.Circle; size = 10f; color = Gfx.ScavColor; break;
                 }
+                size *= MarkerStyle.Scale(type);
+                var custom = bot.Kind == BotKind.Faction ? MarkerStyle.FactionIcon(bot.Faction) : null;
+                if (!DrawCustom(type, custom, point, size, color)) Gfx.Icon(icon, point, size, color);
                 if (bot.Name != null)
                 {
-                    Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + 12f, 180f, 18f), bot.Name, Gfx.MapLabel, color);
+                    Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + size / 2f, 180f, 18f), bot.Name, Gfx.MapLabel, color);
                 }
             }
         }
 
+        /// <summary>Draws the player's own icon for this marker, if they put one in the icons folder. False = draw the normal one.</summary>
+        private static bool DrawCustom(MarkerType type, Texture2D preferred, Vector2 at, float size, Color color)
+        {
+            var custom = preferred ?? MarkerStyle.Custom(type);
+            if (custom == null) return false;
+            // Keep the picture's own colours; only the transparency of the normal marker carries over.
+            float aspect = custom.height > 0 ? (float)custom.width / custom.height : 1f;
+            var rect = aspect >= 1f
+                ? new Rect(at.x - size / 2f, at.y - size / aspect / 2f, size, size / aspect)
+                : new Rect(at.x - size * aspect / 2f, at.y - size / 2f, size * aspect, size);
+            var old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, color.a);
+            GUI.DrawTexture(rect, custom);
+            GUI.color = old;
+            return true;
+        }
+
         private void DrawPlayers(Rect view)
         {
+            float mateSize = 22f * MarkerStyle.Scale(MarkerType.Teammate);
             foreach (var mate in _teammates)
             {
                 if (mate == null) continue;
                 var point = W2S(view, mate.Position);
                 if (!OnScreen(view, point)) continue;
                 var info = TeammateInfo(mate);
-                Gfx.Icon(Gfx.ArrowAt(Yaw(mate)), point, 22f, info.Color);
-                Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + 11f, 180f, 18f), info.Name, Gfx.MapLabel, info.Color);
+                if (!DrawCustom(MarkerType.Teammate, null, point, mateSize, info.Color)) Gfx.Icon(Gfx.ArrowAt(Yaw(mate)), point, mateSize, info.Color);
+                Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + mateSize / 2f, 180f, 18f), info.Name, Gfx.MapLabel, info.Color);
             }
 
+            float scale = MarkerStyle.Scale(MarkerType.You);
             var me = W2S(view, _me.Position);
             if (Time.time < _pulseUntil)
             {
                 // Expanding ring for a couple of seconds after opening, so you find yourself quickly.
                 float t = Time.time * 1.6f % 1f;
-                Gfx.Icon(Gfx.Ring, me, 30f + 90f * t, Gfx.WithAlpha(Gfx.MeColor, 0.9f * (1f - t)));
+                Gfx.Icon(Gfx.Ring, me, (30f + 90f * t) * scale, Gfx.WithAlpha(Gfx.MeColor, 0.9f * (1f - t)));
             }
-            Gfx.Icon(Gfx.Circle, me, 40f, Gfx.Shadow);
-            Gfx.Icon(Gfx.Circle, me, 34f, Gfx.WithAlpha(Gfx.MeColor, 0.28f));
-            Gfx.Icon(Gfx.ArrowAt(Yaw(_me)), me, 28f, Gfx.MeColor);
-            Gfx.ShadowLabel(new Rect(me.x - 30f, me.y + 16f, 60f, 18f), "YOU", Gfx.MapLabel, Gfx.MeColor);
+            if (!DrawCustom(MarkerType.You, null, me, 28f * scale, Gfx.MeColor))
+            {
+                Gfx.Icon(Gfx.Circle, me, 40f * scale, Gfx.Shadow);
+                Gfx.Icon(Gfx.Circle, me, 34f * scale, Gfx.WithAlpha(Gfx.MeColor, 0.28f));
+                Gfx.Icon(Gfx.ArrowAt(Yaw(_me)), me, 28f * scale, Gfx.MeColor);
+            }
+            Gfx.ShadowLabel(new Rect(me.x - 30f, me.y + 16f * scale, 60f, 18f), "YOU", Gfx.MapLabel, Gfx.MeColor);
         }
 
         private static float Yaw(Player player)
@@ -619,10 +640,11 @@ namespace FieldTablet
             for (int i = _pins.Count - 1; i >= 0; i--)
             {
                 var pin = _pins[i];
+                float scale = MarkerStyle.Scale(pin.Type);
                 var point = W2S(view, pin.World);
-                point.y -= pin.IconLift;
+                point.y -= pin.IconLift * scale;
                 float distance = Vector2.Distance(point, mouse);
-                if (distance <= pin.HitRadius && distance < best - 0.01f)
+                if (distance <= pin.HitRadius * Mathf.Max(1f, scale) && distance < best - 0.01f)
                 {
                     best = distance;
                     hit = pin;
@@ -632,7 +654,7 @@ namespace FieldTablet
             {
                 if (player == null) continue;
                 float distance = Vector2.Distance(W2S(view, player.Position), mouse);
-                if (distance <= 12f && distance < best - 0.01f)
+                if (distance <= 12f * Mathf.Max(1f, MarkerStyle.Scale(MarkerType.Teammate)) && distance < best - 0.01f)
                 {
                     best = distance;
                     hit = null;
@@ -647,7 +669,7 @@ namespace FieldTablet
         {
             position = default;
             string text = null;
-            float best = 10f;
+            float best = 10f * Mathf.Max(1f, MarkerStyle.Scale(MarkerType.Scav));
             foreach (var bot in _bots)
             {
                 if (bot.Player == null) continue;

@@ -9,7 +9,7 @@ namespace FieldTablet
     /// </summary>
     internal static class Gfx
     {
-        public static Texture2D White, Circle, Ring, Arrow, Diamond, Square, Pin, Flag, Star, Triangle, Cross;
+        public static Texture2D White, Circle, Ring, Arrow, Diamond, Square, Pin, Flag, Star, Triangle, Cross, Hexagon;
         private static Texture2D _bezel, _panel, _button, _buttonHover, _buttonOn, _field;
 
         public static GUIStyle Title, Label, Small, Tiny, Header, HeaderWrap, Wrap, DescWrap, ObjWrap, ObjDoneWrap;
@@ -136,6 +136,7 @@ namespace FieldTablet
             }
             Pin = Shape(64, PinAlpha);
             Star = Shape(64, StarAlpha);
+            Hexagon = Shape(64, (x, y) => Mathf.Clamp01((0.82f - Mathf.Max(Mathf.Abs(y), Mathf.Abs(x) * 0.866f + Mathf.Abs(y) * 0.5f)) * 32f));
             Triangle = Shape(64, (x, y) => Mathf.Clamp01(Mathf.Min((y + 0.75f) * 32f, ((0.9f - y) * 0.55f - Mathf.Abs(x)) * 32f)));
             Cross = Shape(64, (x, y) => Mathf.Clamp01((0.2f - Mathf.Min(Mathf.Abs(x - y), Mathf.Abs(x + y)) * 0.7071f) * 32f) * Mathf.Clamp01((0.8f - Mathf.Max(Mathf.Abs(x), Mathf.Abs(y))) * 32f));
             Flag = Shape(64, FlagAlpha);

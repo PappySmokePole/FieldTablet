@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace FieldTablet
 {
-    internal enum BotKind { Scav, Pmc, Raider, Cultist, Boss, Guard, Goon }
+    internal enum BotKind { Scav, Pmc, Raider, Cultist, Boss, Guard, Goon, Faction }
 
     internal struct BotInfo
     {
@@ -13,6 +13,7 @@ namespace FieldTablet
         public BotKind Kind;
         public string Name;     // drawn under the icon (bosses and the Goons' leader), otherwise null
         public string Tooltip;  // "Scav: name"
+        public string Faction;  // bot type added by another mod (RUAF, UNTAR...), for its colour and icon
     }
 
     internal struct BodyInfo
@@ -33,6 +34,7 @@ namespace FieldTablet
             public string Type;     // "Scav", "PMC (USEC)", "Rogue", "Boss" ...
             public string Nickname;
             public bool Leader;
+            public string Faction;
         }
 
         // Who a player is never changes, so it is worked out once per profile.
@@ -57,6 +59,7 @@ namespace FieldTablet
                     Kind = known.Kind,
                     Name = known.Kind == BotKind.Boss || known.Leader ? known.Nickname : null,
                     Tooltip = known.Type + ": " + known.Nickname,
+                    Faction = known.Faction,
                 });
             }
         }
@@ -148,12 +151,43 @@ namespace FieldTablet
                 {
                     known.Type = "Scav sniper";
                 }
+                else if (!IsVanilla(role))
+                {
+                    // A bot type another mod added (RUAF, UNTAR, ISB...): show it under its own name.
+                    known.Kind = BotKind.Faction;
+                    known.Faction = FactionName(role);
+                    known.Type = known.Faction;
+                }
             }
             catch
             {
                 // Unknown profile layout: keep it a plain scav.
             }
             return known;
+        }
+
+        // Bot roles the base game has; anything else comes from a mod.
+        private static readonly string[] VanillaPrefixes =
+        {
+            "assault", "marksman", "cursed", "crazyAssault", "arena", "pmc", "exUsec", "boss", "follower", "sectant",
+            "gifter", "peaceful", "ravange", "skier", "peacemaker", "infected", "spirit", "shooterBTR", "bear", "usec", "test",
+        };
+
+        private static bool IsVanilla(string role)
+        {
+            if (string.IsNullOrEmpty(role)) return true;
+            foreach (var prefix in VanillaPrefixes)
+            {
+                if (role.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>"ruaf" -> "RUAF", "untarPatrol" -> "UntarPatrol"; short names are usually acronyms.</summary>
+        private static string FactionName(string role)
+        {
+            if (role.Length <= 5) return role.ToUpperInvariant();
+            return char.ToUpperInvariant(role[0]) + role.Substring(1);
         }
 
         private static bool Is(string role, string name) => role.Equals(name, StringComparison.OrdinalIgnoreCase);

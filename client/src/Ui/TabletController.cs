@@ -59,6 +59,8 @@ namespace FieldTablet
 
         // Tablet state
         private bool _open;
+        private bool _peeking;     // shown while the open key is held; game input keeps working
+        private float _keyDownAt;
         private int _unblockInputFrame = -1;
         private readonly List<Toast> _toasts = new List<Toast>();
 
@@ -132,7 +134,7 @@ namespace FieldTablet
 
             bool alive = _me.HealthController != null && _me.HealthController.IsAlive;
             if (!alive && _open) SetOpen(false);
-            if (alive && !(_open && _draftActive) && TogglePressed()) SetOpen(!_open);
+            if (alive && !(_open && _draftActive)) HandleToggleKey();
             if (_open && Input.GetKeyDown(KeyCode.Escape)) OnEscape();
 
             PumpQuests();
@@ -189,6 +191,40 @@ namespace FieldTablet
                 }
             }
             return main;
+        }
+
+        private const float PeekHoldSeconds = 0.3f;
+
+        /// <summary>
+        /// Tap the key: the tablet opens as usual. Hold it (with "Hold to peek" on): the map shows while you keep
+        /// moving, and closes when you let go. It opens straight away as a peek, and only becomes a normal open
+        /// (cursor, game input paused) if the key comes back up quickly.
+        /// </summary>
+        private void HandleToggleKey()
+        {
+            if (!_open)
+            {
+                if (!TogglePressed()) return;
+                _peeking = Settings.HoldToPeek.Value;
+                _keyDownAt = Time.time;
+                SetOpen(true);
+                return;
+            }
+            if (_peeking)
+            {
+                if (Input.GetKey(Settings.ToggleKey.Value.MainKey)) return;
+                if (Time.time - _keyDownAt < PeekHoldSeconds)
+                {
+                    _peeking = false; // it was a tap: a normal open
+                    if (Settings.BlockInputWhileOpen.Value) InputBlockPatch.Active = true;
+                }
+                else
+                {
+                    SetOpen(false);
+                }
+                return;
+            }
+            if (TogglePressed()) SetOpen(false);
         }
 
         private static bool TogglePressed()
@@ -337,7 +373,7 @@ namespace FieldTablet
             if (open)
             {
                 _unblockInputFrame = -1;
-                if (Settings.BlockInputWhileOpen.Value) InputBlockPatch.Active = true;
+                if (Settings.BlockInputWhileOpen.Value && !_peeking) InputBlockPatch.Active = true;
                 _closeHint = "[" + Settings.ToggleKey.Value + "] or [Esc] to close";
                 _quests.RefreshProgress(_me);
                 _quests.RefreshIfChanged(_world);
@@ -351,6 +387,7 @@ namespace FieldTablet
             }
             else
             {
+                _peeking = false;
                 CloseMenus();
                 GUIUtility.keyboardControl = 0;
                 _unblockInputFrame = Time.frameCount + 2;

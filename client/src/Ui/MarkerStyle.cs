@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using BepInEx.Configuration;
+using UnityEngine;
+
+namespace FieldTablet
+{
+    internal enum MarkerType { You, Teammate, Extract, Task, Airdrop, TeamMarker, Waypoint, Boss, Goon, Guard, Cultist, Raider, Pmc, Scav, Faction, Body }
+
+    /// <summary>
+    /// Player choices for how map markers look: a size per marker type (F12), your own icons dropped into the
+    /// plugin's icons folder, and a colour per bot faction from other mods (F12, added the first time one is seen).
+    /// Icons are read once, the first time the tablet draws; nothing here runs on its own.
+    /// </summary>
+    internal static class MarkerStyle
+    {
+        private const string SizeSection = "4. Marker sizes";
+        private const string FactionSection = "5. Bot faction colours";
+
+        private static ConfigFile _config;
+        private static readonly ConfigEntry<float>[] Sizes = new ConfigEntry<float>[Enum.GetValues(typeof(MarkerType)).Length];
+        private static Texture2D[] _icons;
+        private static readonly Dictionary<string, Texture2D> FactionIcons = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, ConfigEntry<Color>> FactionColors = new Dictionary<string, ConfigEntry<Color>>(StringComparer.OrdinalIgnoreCase);
+
+        public static string IconFolder => Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? "", "icons");
+
+        public static void Bind(ConfigFile config)
+        {
+            _config = config;
+            var you = Size(config, "You", "Your own arrow.");
+            var mates = Size(config, "Teammates", "Teammates' arrows.");
+            var extracts = Size(config, "Extracts", "Extract flags.");
+            var tasks = Size(config, "Tasks", "Task objective and quest item markers.");
+            var drops = Size(config, "Airdrops", "Airdrop crates.");
+            var team = Size(config, "Team markers", "Named markers your team places.");
+            var waypoints = Size(config, "Waypoints", "Your waypoints.");
+            var bosses = Size(config, "Bosses", "Bosses, their guards and the Goons.");
+            var bots = Size(config, "Other bots", "Scavs, PMC bots, raiders, rogues, cultists and bots from other mods.");
+            var bodies = Size(config, "Bodies", "Body markers.");
+
+            Sizes[(int)MarkerType.You] = you;
+            Sizes[(int)MarkerType.Teammate] = mates;
+            Sizes[(int)MarkerType.Extract] = extracts;
+            Sizes[(int)MarkerType.Task] = tasks;
+            Sizes[(int)MarkerType.Airdrop] = drops;
+            Sizes[(int)MarkerType.TeamMarker] = team;
+            Sizes[(int)MarkerType.Waypoint] = waypoints;
+            Sizes[(int)MarkerType.Boss] = Sizes[(int)MarkerType.Goon] = Sizes[(int)MarkerType.Guard] = bosses;
+            Sizes[(int)MarkerType.Cultist] = Sizes[(int)MarkerType.Raider] = Sizes[(int)MarkerType.Pmc] = bots;
+            Sizes[(int)MarkerType.Scav] = Sizes[(int)MarkerType.Faction] = bots;
+            Sizes[(int)MarkerType.Body] = bodies;
+        }
+
+        private static ConfigEntry<float> Size(ConfigFile config, string name, string what) =>
+            config.Bind(SizeSection, name, 1f, new ConfigDescription(what + " 1 = normal size.", new AcceptableValueRange<float>(0.5f, 3f)));
+
+        public static float Scale(MarkerType type) => Sizes[(int)type]?.Value ?? 1f;
+
+        /// <summary>The player's own icon for this marker type (icons/&lt;name&gt;.png), or null.</summary>
+        public static Texture2D Custom(MarkerType type)
+        {
+            if (_icons == null) LoadIcons();
+            return _icons[(int)type];
+        }
+
+        /// <summary>The icon for one faction (icons/faction-&lt;name&gt;.png), else the general faction icon, else null.</summary>
+        public static Texture2D FactionIcon(string faction)
+        {
+            if (string.IsNullOrEmpty(faction)) return Custom(MarkerType.Faction);
+            if (!FactionIcons.TryGetValue(faction, out var icon))
+            {
+                icon = Load("faction-" + faction.ToLowerInvariant());
+                FactionIcons[faction] = icon; // null is remembered too: the folder is only looked at once per faction
+            }
+            return icon ?? Custom(MarkerType.Faction);
+        }
+
+        public static string FileName(MarkerType type)
+        {
+            switch (type)
+            {
+                case MarkerType.TeamMarker: return "team-marker";
+                default: return type.ToString().ToLowerInvariant();
+            }
+        }
+
+        /// <summary>Colour for a bot faction from another mod; its F12 setting is added the first time it's seen.</summary>
+        public static Color FactionColor(string faction)
+        {
+            if (_config == null || string.IsNullOrEmpty(faction)) return Gfx.ScavColor;
+            if (!FactionColors.TryGetValue(faction, out var entry))
+            {
+                entry = _config.Bind(FactionSection, faction, DefaultColor(faction), "Map colour for " + faction + " bots.");
+                FactionColors[faction] = entry;
+            }
+            return entry.Value;
+        }
+
+        /// <summary>A steady colour per name, never red (hard to see on the map and too close to danger markers).</summary>
+        private static Color DefaultColor(string name)
+        {
+            int hash = 17;
+            foreach (char c in name.ToLowerInvariant()) hash = hash * 31 + c;
+            float hue = 40f + Mathf.Abs(hash % 270);  // 40..310 degrees: skips red
+            return Color.HSVToRGB(hue / 360f, 0.6f, 1f);
+        }
+
+        private static void LoadIcons()
+        {
+            _icons = new Texture2D[Sizes.Length];
+            if (!Directory.Exists(IconFolder)) return;
+            int loaded = 0;
+            foreach (MarkerType type in Enum.GetValues(typeof(MarkerType)))
+            {
+                _icons[(int)type] = Load(FileName(type));
+                if (_icons[(int)type] != null) loaded++;
+            }
+            if (loaded > 0) Plugin.Log.LogInfo($"Using {loaded} custom map icon(s) from {IconFolder}.");
+        }
+
+        private static Texture2D Load(string name)
+        {
+            try
+            {
+                string path = Path.Combine(IconFolder, name + ".png");
+                if (!File.Exists(path)) return null;
+                var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "FieldTabletIcon_" + name };
+                if (!texture.LoadImage(File.ReadAllBytes(path), true))
+                {
+                    UnityEngine.Object.Destroy(texture);
+                    Plugin.Log.LogWarning("Custom icon could not be read: " + path);
+                    return null;
+                }
+                texture.filterMode = FilterMode.Bilinear;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                return texture;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning("Custom icon " + name + " skipped: " + ex.Message);
+                return null;
+            }
+        }
+    }
+}

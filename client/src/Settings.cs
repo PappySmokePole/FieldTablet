@@ -9,6 +9,7 @@ namespace FieldTablet
         internal static ConfigEntry<KeyboardShortcut> ToggleKey;
         internal static ConfigEntry<float> UiScale;
         internal static ConfigEntry<bool> BlockInputWhileOpen;
+        internal static ConfigEntry<bool> HoldToPeek;
 
         internal static ConfigEntry<bool> ShowWorldMarkers;
         internal static ConfigEntry<float> WorldMarkerMaxDistance;
@@ -24,6 +25,7 @@ namespace FieldTablet
         internal static ConfigEntry<int> MapResolution;
         internal static ConfigEntry<float> MapBuildMsPerFrame;
         internal static ConfigEntry<bool> CacheMaps;
+        internal static ConfigEntry<bool> ShowTaskNames;
         internal static ConfigEntry<bool> ShowInteriors;
 
         internal static void Bind(ConfigFile cfg)
@@ -36,6 +38,8 @@ namespace FieldTablet
                 "Size of the tablet on screen.", new AcceptableValueRange<float>(0.6f, 1.6f)));
             BlockInputWhileOpen = cfg.Bind(general, "Block game input while open", true,
                 "Stops movement, looking and shooting while the tablet is open, and shows the mouse cursor.");
+            HoldToPeek = cfg.Bind(general, "Hold to peek", true,
+                "Hold the open key to look at the map while you keep moving; it closes when you let go. A quick tap opens it as usual.");
 
             ShowWorldMarkers = cfg.Bind(markers, "Show markers in the world", true,
                 "Shows your waypoints and the team's shared markers on screen (with distance) when the tablet is closed.");
@@ -68,6 +72,10 @@ namespace FieldTablet
                 new AcceptableValueRange<float>(0.5f, 12f)));
             CacheMaps = cfg.Bind(map, "Cache maps on disk", true,
                 "Saves the generated map so the next raid on the same map opens instantly (BepInEx/cache/FieldTablet).");
+            ShowTaskNames = cfg.Bind(map, "Always show task names", false,
+                "Shows the task name under every task marker at any zoom (otherwise only when zoomed in).");
+
+            MarkerStyle.Bind(cfg);
         }
     }
 }

@@ -49,6 +49,7 @@ namespace FieldTablet
                 Entry(Gfx.Diamond, 14f, Gfx.RaiderColor, "Raider or rogue"),
                 Entry(Gfx.ArrowAt(0f), 15f, Gfx.PmcBotColor, "PMC bot"),
                 Entry(Gfx.Circle, 10f, Gfx.ScavColor, "Scav"),
+                Entry(Gfx.Hexagon, 14f, new Color(0.55f, 0.75f, 1f), "Bot from another mod"),
                 Entry(Gfx.Cross, 13f, Gfx.BodyColor, "Body"),
             };
         }
