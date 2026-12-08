@@ -227,12 +227,19 @@ namespace FieldTablet
             if (TogglePressed()) SetOpen(false);
         }
 
+        /// <summary>
+        /// The open key went down this frame, with its modifiers (if any) held. Other keys held at the same time,
+        /// like W or Shift while running, don't matter: BepInEx's IsDown fails when any other key is held.
+        /// </summary>
         private static bool TogglePressed()
         {
             var shortcut = Settings.ToggleKey.Value;
-            if (shortcut.IsDown()) return true;
-            // IsDown fails while other keys are held (e.g. walking); a plain key should still work then.
-            return shortcut.Modifiers is ICollection<KeyCode> modifiers && modifiers.Count == 0 && Input.GetKeyDown(shortcut.MainKey);
+            if (shortcut.MainKey == KeyCode.None || !Input.GetKeyDown(shortcut.MainKey)) return false;
+            foreach (var modifier in shortcut.Modifiers)
+            {
+                if (!Input.GetKey(modifier)) return false;
+            }
+            return true;
         }
 
         private float SyncInterval()
