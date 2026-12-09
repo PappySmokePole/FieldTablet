@@ -23,11 +23,11 @@ namespace FieldTablet
 
             public Request(string path, object body)
             {
-                string json = JsonConvert.SerializeObject(body);
                 Task.Run(async () =>
                 {
                     try
                     {
+                        string json = JsonConvert.SerializeObject(body);
                         string text = await RequestHandler.PostJsonAsync(path, json).ConfigureAwait(false);
                         if (string.IsNullOrEmpty(text))
                         {

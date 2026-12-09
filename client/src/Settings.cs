@@ -13,7 +13,6 @@ namespace FieldTablet
 
         internal static ConfigEntry<bool> ShowWorldMarkers;
         internal static ConfigEntry<float> WorldMarkerMaxDistance;
-        internal static ConfigEntry<float> SyncSeconds;
 
         internal static ConfigEntry<bool> ShowExtracts;
         internal static ConfigEntry<bool> ShowAnyMapTasks;
@@ -45,8 +44,6 @@ namespace FieldTablet
                 "Shows your waypoints and the team's shared markers on screen (with distance) when the tablet is closed.");
             WorldMarkerMaxDistance = cfg.Bind(markers, "World marker max distance", 600f, new ConfigDescription(
                 "Markers further away than this (metres) are not drawn in the world.", new AcceptableValueRange<float>(25f, 3000f)));
-            SyncSeconds = cfg.Bind(markers, "Sync interval (seconds)", 2f, new ConfigDescription(
-                "How often shared markers are exchanged with the server while the tablet is open.", new AcceptableValueRange<float>(1f, 10f)));
 
             ShowExtracts = cfg.Bind(map, "Show extracts", true, "Shows extract points on the map.");
             ShowAnyMapTasks = cfg.Bind(map, "List any-location tasks", true,

@@ -5,8 +5,9 @@ using UnityEngine;
 namespace FieldTablet
 {
     /// <summary>
-    /// Team markers shared through the server mod. Every PC in the raid sends its own adds/removes and gets the
-    /// full list back. <see cref="Visible"/> is the list to draw: the server's list plus your changes that are
+    /// Team markers shared through the server mod. Nothing runs on a timer: this PC talks to the server only when
+    /// you add or remove a marker (sending the change and getting the full list back) and when you open the tablet
+    /// (to see what teammates placed). Requests run off the game thread. <see cref="Visible"/> is the list to draw: the server's list plus your changes that are
     /// still on their way, minus markers you removed. It is rebuilt only when something changes.
     /// </summary>
     internal sealed class TeamMarkers
@@ -26,7 +27,8 @@ namespace FieldTablet
         private readonly HashSet<string> _knownIds = new HashSet<string>();
         private ServerApi.Request<MarkerSyncResponse> _request;
         private bool _firstSyncDone;
-        private float _nextSync;
+        private bool _wanted;       // an exchange is due (a change to send, or the tablet was opened)
+        private float _retryAt = -1f; // after a failed exchange that still has changes to send
         private string _raidKey;
         private string _location;
         private string _myId = "";
@@ -39,7 +41,7 @@ namespace FieldTablet
             _raidKey = raidKey;
             _location = location;
             _myId = myId ?? "";
-            _nextSync = Time.time + 0.5f;
+            _wanted = true; // once at raid start: markers placed before you loaded in
         }
 
         public void Clear()
@@ -52,6 +54,8 @@ namespace FieldTablet
             _knownIds.Clear();
             _request = null;
             _firstSyncDone = false;
+            _wanted = false;
+            _retryAt = -1f;
             _raidKey = null;
             SyncError = null;
             RebuildVisible();
@@ -90,11 +94,11 @@ namespace FieldTablet
 
         public bool IsMine(SharedMarker marker) => marker.owner == _myId;
 
-        /// <summary>Call when the tablet opens so the list is fresh.</summary>
-        public void SyncSoon() => _nextSync = Mathf.Min(_nextSync, Time.time + 0.1f);
+        /// <summary>Asks for one exchange with the server (tablet opened, or a marker changed).</summary>
+        public void SyncSoon() => _wanted = true;
 
-        /// <param name="interval">Seconds until the next exchange with the server after this one.</param>
-        public void Update(float interval)
+        /// <summary>Cheap: only does something when an exchange was asked for or one is finishing.</summary>
+        public void Update()
         {
             if (_raidKey == null) return;
             if (_request != null)
@@ -102,9 +106,13 @@ namespace FieldTablet
                 if (_request.IsDone) Finish();
                 return;
             }
-            if (Time.time < _nextSync) return;
-
-            _nextSync = Time.time + interval;
+            if (_retryAt >= 0f && Time.time >= _retryAt)
+            {
+                _retryAt = -1f;
+                _wanted = true;
+            }
+            if (!_wanted) return;
+            _wanted = false;
             _sendingAdds = new List<SharedMarker>(_pendingAdds);
             _sendingRemoves = new List<string>(_pendingRemoves);
             _pendingAdds.Clear();
@@ -128,7 +136,7 @@ namespace FieldTablet
                 SyncError = error;
                 _pendingAdds.InsertRange(0, _sendingAdds);
                 _pendingRemoves.InsertRange(0, _sendingRemoves);
-                _nextSync = Time.time + Mathf.Max(5f, Settings.SyncSeconds.Value * 2f);
+                if (HasPendingChanges) _retryAt = Time.time + 10f; // only a change of yours is worth retrying
                 Plugin.Log.LogWarning("Marker sync failed: " + error);
             }
             else
@@ -143,6 +151,7 @@ namespace FieldTablet
                 }
                 _firstSyncDone = true;
                 _server = response.markers ?? new List<SharedMarker>();
+                Plugin.Log.LogInfo($"Team markers synced ({_server.Count} on the server).");
             }
             _sendingAdds = null;
             _sendingRemoves = null;

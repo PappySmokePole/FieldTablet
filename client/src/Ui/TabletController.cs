@@ -138,7 +138,7 @@ namespace FieldTablet
             if (_open && Input.GetKeyDown(KeyCode.Escape)) OnEscape();
 
             PumpQuests();
-            _markers.Update(SyncInterval());
+            _markers.Update();
 
             if (Time.time >= _nextSlowRefresh)
             {
@@ -240,13 +240,6 @@ namespace FieldTablet
                 if (!Input.GetKey(modifier)) return false;
             }
             return true;
-        }
-
-        private float SyncInterval()
-        {
-            if (_open) return Mathf.Max(1f, Settings.SyncSeconds.Value);
-            // Closed: only needed to hear about teammates' new markers.
-            return _teammates.Count > 0 ? 15f : 60f;
         }
 
         // ---------- raid start / end ----------
