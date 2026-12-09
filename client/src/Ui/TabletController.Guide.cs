@@ -17,12 +17,13 @@ namespace FieldTablet
             public Color Color;
             public bool ItemDot;
             public string Text;
+            public MarkerType Type;
         }
 
         private static readonly Color GuideTeammate = Color.HSVToRGB(0.85f, 0.55f, 1f);
 
-        private static GuideEntry Entry(Texture2D icon, float size, Color color, string text, bool itemDot = false) =>
-            new GuideEntry { Icon = icon, Size = size, Color = color, Text = text, ItemDot = itemDot };
+        private static GuideEntry Entry(MarkerType type, Texture2D icon, float size, Color color, string text, bool itemDot = false) =>
+            new GuideEntry { Type = type, Icon = icon, Size = size, Color = color, Text = text, ItemDot = itemDot };
 
         private GuideEntry[] _guideMap, _guideBots;
 
@@ -30,27 +31,27 @@ namespace FieldTablet
         {
             _guideMap = new[]
             {
-                Entry(Gfx.ArrowAt(0f), 18f, Gfx.MeColor, "You"),
-                Entry(Gfx.ArrowAt(0f), 16f, GuideTeammate, "Teammate"),
-                Entry(Gfx.Flag, 18f, Gfx.ExtractColor, "Extract"),
-                Entry(Gfx.Diamond, 15f, Gfx.TaskColor, "Task objective"),
-                Entry(Gfx.Diamond, 15f, Gfx.TaskColor, "Task item to pick up", true),
-                Entry(Gfx.Diamond, 15f, Gfx.TaskDone, "Task objective done"),
-                Entry(Gfx.Square, 13f, Gfx.AirdropColor, "Airdrop"),
-                Entry(Gfx.Ring, 16f, Gfx.WaypointColor, "Your waypoint"),
-                Entry(Gfx.Pin, 18f, MarkerKinds.ColorOf(MarkerKinds.Rally), "Team marker (colour = type)"),
+                Entry(MarkerType.You, Gfx.ArrowAt(0f), 18f, Gfx.MeColor, "You"),
+                Entry(MarkerType.Teammate, Gfx.ArrowAt(0f), 16f, GuideTeammate, "Teammate"),
+                Entry(MarkerType.Extract, Gfx.Flag, 18f, Gfx.ExtractColor, "Extract"),
+                Entry(MarkerType.Task, Gfx.Diamond, 15f, Gfx.TaskColor, "Task objective"),
+                Entry(MarkerType.Task, Gfx.Diamond, 15f, Gfx.TaskColor, "Task item to pick up", true),
+                Entry(MarkerType.Task, Gfx.Diamond, 15f, Gfx.TaskDone, "Task objective done"),
+                Entry(MarkerType.Airdrop, Gfx.Square, 13f, Gfx.AirdropColor, "Airdrop"),
+                Entry(MarkerType.Waypoint, Gfx.Ring, 16f, Gfx.WaypointColor, "Your waypoint"),
+                Entry(MarkerType.TeamMarker, Gfx.Pin, 18f, MarkerKinds.ColorOf(MarkerKinds.Rally), "Team marker (colour = type)"),
             };
             _guideBots = new[]
             {
-                Entry(Gfx.Star, 20f, Gfx.BossColor, "Boss (with name)"),
-                Entry(Gfx.Square, 11f, Gfx.BossColor, "Boss guard"),
-                Entry(Gfx.Star, 17f, Gfx.GoonColor, "Goons"),
-                Entry(Gfx.Triangle, 14f, Gfx.CultistColor, "Cultist"),
-                Entry(Gfx.Diamond, 14f, Gfx.RaiderColor, "Raider or rogue"),
-                Entry(Gfx.ArrowAt(0f), 15f, Gfx.PmcBotColor, "PMC bot"),
-                Entry(Gfx.Circle, 10f, Gfx.ScavColor, "Scav"),
-                Entry(Gfx.Hexagon, 14f, new Color(0.55f, 0.75f, 1f), "Bot from another mod"),
-                Entry(Gfx.Cross, 13f, Gfx.BodyColor, "Body"),
+                Entry(MarkerType.Boss, Gfx.Star, 20f, Gfx.BossColor, "Boss (with name)"),
+                Entry(MarkerType.Guard, Gfx.Square, 11f, Gfx.BossColor, "Boss guard"),
+                Entry(MarkerType.Goon, Gfx.Star, 17f, Gfx.GoonColor, "Goons"),
+                Entry(MarkerType.Cultist, Gfx.Triangle, 14f, Gfx.CultistColor, "Cultist"),
+                Entry(MarkerType.Raider, Gfx.Diamond, 14f, Gfx.RaiderColor, "Raider or rogue"),
+                Entry(MarkerType.Pmc, Gfx.ArrowAt(0f), 15f, Gfx.PmcBotColor, "PMC bot"),
+                Entry(MarkerType.Scav, Gfx.Circle, 10f, Gfx.ScavColor, "Scav"),
+                Entry(MarkerType.Faction, Gfx.Hexagon, 14f, new Color(0.55f, 0.75f, 1f), "Bot from another mod"),
+                Entry(MarkerType.Body, Gfx.Cross, 13f, Gfx.BodyColor, "Body"),
             };
         }
 
@@ -88,7 +89,9 @@ namespace FieldTablet
                 if (repaint)
                 {
                     var center = new Vector2(box.x + 24f, y + GuideRow / 2f);
-                    Gfx.Icon(entry.Icon, center, entry.Size, entry.Color);
+                    var custom = MarkerStyle.Custom(entry.Type);
+                    if (custom != null) GUI.DrawTexture(new Rect(center.x - entry.Size / 2f, center.y - entry.Size / 2f, entry.Size, entry.Size), custom, ScaleMode.ScaleToFit);
+                    else Gfx.Icon(MarkerStyle.Pick(entry.Type, entry.Icon, 0f), center, entry.Size, entry.Color);
                     if (entry.ItemDot) Gfx.Icon(Gfx.Square, center, entry.Size * 0.4f, Gfx.ItemDot);
                 }
                 GUI.Label(new Rect(box.x + 44f, y, box.width - 54f, GuideRow), entry.Text, Gfx.Small);

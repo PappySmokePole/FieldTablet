@@ -6,6 +6,8 @@ using UnityEngine;
 
 namespace FieldTablet
 {
+    internal enum MarkerShape { Default, Circle, Ring, Diamond, Square, Star, Triangle, Hexagon, Cross, Flag, Pin, Arrow }
+
     internal enum MarkerType { You, Teammate, Extract, Task, Airdrop, TeamMarker, Waypoint, Boss, Goon, Guard, Cultist, Raider, Pmc, Scav, Faction, Body }
 
     /// <summary>
@@ -17,9 +19,11 @@ namespace FieldTablet
     {
         private const string SizeSection = "4. Marker sizes";
         private const string FactionSection = "5. Bot faction colours";
+        private const string ShapeSection = "6. Marker icons";
 
         private static ConfigFile _config;
         private static readonly ConfigEntry<float>[] Sizes = new ConfigEntry<float>[Enum.GetValues(typeof(MarkerType)).Length];
+        private static readonly ConfigEntry<MarkerShape>[] Shapes = new ConfigEntry<MarkerShape>[Sizes.Length];
         private static Texture2D[] _icons;
         private static readonly Dictionary<string, Texture2D> FactionIcons = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, ConfigEntry<Color>> FactionColors = new Dictionary<string, ConfigEntry<Color>>(StringComparer.OrdinalIgnoreCase);
@@ -51,6 +55,50 @@ namespace FieldTablet
             Sizes[(int)MarkerType.Cultist] = Sizes[(int)MarkerType.Raider] = Sizes[(int)MarkerType.Pmc] = bots;
             Sizes[(int)MarkerType.Scav] = Sizes[(int)MarkerType.Faction] = bots;
             Sizes[(int)MarkerType.Body] = bodies;
+
+            Shape(config, MarkerType.You, "You");
+            Shape(config, MarkerType.Teammate, "Teammates");
+            Shape(config, MarkerType.Extract, "Extracts");
+            Shape(config, MarkerType.Task, "Tasks");
+            Shape(config, MarkerType.Airdrop, "Airdrops");
+            Shape(config, MarkerType.TeamMarker, "Team markers");
+            Shape(config, MarkerType.Waypoint, "Waypoints");
+            Shape(config, MarkerType.Boss, "Bosses");
+            Shape(config, MarkerType.Goon, "Goons");
+            Shape(config, MarkerType.Guard, "Boss guards");
+            Shape(config, MarkerType.Cultist, "Cultists");
+            Shape(config, MarkerType.Raider, "Raiders and rogues");
+            Shape(config, MarkerType.Pmc, "PMC bots");
+            Shape(config, MarkerType.Scav, "Scavs");
+            Shape(config, MarkerType.Faction, "Bots from other mods");
+            Shape(config, MarkerType.Body, "Bodies");
+        }
+
+        private static void Shape(ConfigFile config, MarkerType type, string name)
+        {
+            Shapes[(int)type] = config.Bind(ShapeSection, name, MarkerShape.Default,
+                "Icon used for " + name.ToLowerInvariant() + " on the map. Default = the normal one. A PNG in the icons folder still wins.");
+        }
+
+        /// <summary>The shape picked in F12 for this marker type, or <paramref name="normal"/> when it's left on Default.</summary>
+        public static Texture2D Pick(MarkerType type, Texture2D normal, float yaw)
+        {
+            var shape = Shapes[(int)type]?.Value ?? MarkerShape.Default;
+            switch (shape)
+            {
+                case MarkerShape.Circle: return Gfx.Circle;
+                case MarkerShape.Ring: return Gfx.Ring;
+                case MarkerShape.Diamond: return Gfx.Diamond;
+                case MarkerShape.Square: return Gfx.Square;
+                case MarkerShape.Star: return Gfx.Star;
+                case MarkerShape.Triangle: return Gfx.Triangle;
+                case MarkerShape.Hexagon: return Gfx.Hexagon;
+                case MarkerShape.Cross: return Gfx.Cross;
+                case MarkerShape.Flag: return Gfx.Flag;
+                case MarkerShape.Pin: return Gfx.Pin;
+                case MarkerShape.Arrow: return Gfx.ArrowAt(yaw);
+                default: return normal;
+            }
         }
 
         private static ConfigEntry<float> Size(ConfigFile config, string name, string what) =>

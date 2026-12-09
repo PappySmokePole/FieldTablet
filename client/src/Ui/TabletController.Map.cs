@@ -494,7 +494,7 @@ namespace FieldTablet
                 var iconAt = new Vector2(point.x, point.y - pin.IconLift * scale);
                 if (!DrawCustom(pin.Type, null, iconAt, pin.Size * scale, pin.Color))
                 {
-                    Gfx.Icon(pin.Icon, iconAt, pin.Size * scale, pin.Color);
+                    Gfx.Icon(MarkerStyle.Pick(pin.Type, pin.Icon, 0f), iconAt, pin.Size * scale, pin.Color);
                     if (pin.ItemDot) Gfx.Icon(Gfx.Square, iconAt, pin.Size * scale * 0.4f, Gfx.ItemDot);
                 }
                 if (pin.Label != null && _ppm >= pin.LabelMinZoom)
@@ -518,7 +518,7 @@ namespace FieldTablet
             {
                 var point = W2S(view, body.Position);
                 if (!OnScreen(view, point)) continue;
-                if (!DrawCustom(MarkerType.Body, null, point, bodySize, Gfx.BodyColor)) Gfx.Icon(Gfx.Cross, point, bodySize, Gfx.BodyColor);
+                if (!DrawCustom(MarkerType.Body, null, point, bodySize, Gfx.BodyColor)) Gfx.Icon(MarkerStyle.Pick(MarkerType.Body, Gfx.Cross, 0f), point, bodySize, Gfx.BodyColor);
             }
             foreach (var bot in _bots)
             {
@@ -543,7 +543,7 @@ namespace FieldTablet
                 }
                 size *= MarkerStyle.Scale(type);
                 var custom = bot.Kind == BotKind.Faction ? MarkerStyle.FactionIcon(bot.Faction) : null;
-                if (!DrawCustom(type, custom, point, size, color)) Gfx.Icon(icon, point, size, color);
+                if (!DrawCustom(type, custom, point, size, color)) Gfx.Icon(MarkerStyle.Pick(type, icon, Yaw(player)), point, size, color);
                 if (bot.Name != null)
                 {
                     Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + size / 2f, 180f, 18f), bot.Name, Gfx.MapLabel, color);
@@ -577,7 +577,7 @@ namespace FieldTablet
                 var point = W2S(view, mate.Position);
                 if (!OnScreen(view, point)) continue;
                 var info = TeammateInfo(mate);
-                if (!DrawCustom(MarkerType.Teammate, null, point, mateSize, info.Color)) Gfx.Icon(Gfx.ArrowAt(Yaw(mate)), point, mateSize, info.Color);
+                if (!DrawCustom(MarkerType.Teammate, null, point, mateSize, info.Color)) Gfx.Icon(MarkerStyle.Pick(MarkerType.Teammate, Gfx.ArrowAt(Yaw(mate)), Yaw(mate)), point, mateSize, info.Color);
                 Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + mateSize / 2f, 180f, 18f), info.Name, Gfx.MapLabel, info.Color);
             }
 
@@ -593,7 +593,7 @@ namespace FieldTablet
             {
                 Gfx.Icon(Gfx.Circle, me, 40f * scale, Gfx.Shadow);
                 Gfx.Icon(Gfx.Circle, me, 34f * scale, Gfx.WithAlpha(Gfx.MeColor, 0.28f));
-                Gfx.Icon(Gfx.ArrowAt(Yaw(_me)), me, 28f * scale, Gfx.MeColor);
+                Gfx.Icon(MarkerStyle.Pick(MarkerType.You, Gfx.ArrowAt(Yaw(_me)), Yaw(_me)), me, 28f * scale, Gfx.MeColor);
             }
             Gfx.ShadowLabel(new Rect(me.x - 30f, me.y + 16f * scale, 60f, 18f), "YOU", Gfx.MapLabel, Gfx.MeColor);
         }

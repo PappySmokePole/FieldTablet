@@ -72,7 +72,7 @@ namespace FieldTablet
                 new AcceptableValueRange<float>(0.5f, 12f)));
             CacheMaps = cfg.Bind(map, "Cache maps on disk", true,
                 "Saves the generated map so the next raid on the same map opens instantly (BepInEx/cache/FieldTablet).");
-            ShowTaskNames = cfg.Bind(map, "Always show task names", false,
+            ShowTaskNames = cfg.Bind(map, "Show task names", true,
                 "Shows the task name under every task marker at any zoom (otherwise only when zoomed in).");
 
             MarkerStyle.Bind(cfg);
