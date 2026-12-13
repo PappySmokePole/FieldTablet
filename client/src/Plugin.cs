@@ -35,6 +35,7 @@ namespace FieldTablet
         {
             Log = Logger;
             Settings.Bind(Config);
+            MarkerStyle.EnsureFolder();
 
             var harmony = new Harmony(Guid);
             TryPatch(harmony, typeof(InputBlockPatch), "input blocking (the game will keep reading keys while the tablet is open)");

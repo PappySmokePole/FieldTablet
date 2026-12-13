@@ -65,7 +65,8 @@ namespace FieldTablet
             if (_guideMap == null) BuildGuide();
 
             bool botsOff = !Settings.ShowBosses.Value && !Settings.ShowBots.Value && !Settings.ShowBodies.Value;
-            float height = 14f + 24f + _guideMap.Length * GuideRow + 10f + 24f + _guideBots.Length * GuideRow + (botsOff ? 40f : 0f) + 8f;
+            float height = 14f + 24f + _guideMap.Length * GuideRow + 10f + 24f + _guideBots.Length * GuideRow + (botsOff ? 40f : 0f)
+                           + 10f + 70f + 34f + 8f;
             var box = _guideRect = new Rect(10f, 10f, 250f, Mathf.Min(height, view.height - ToolbarHeight - 16f));
             GUI.Box(box, GUIContent.none, Gfx.Box);
 
@@ -76,7 +77,16 @@ namespace FieldTablet
             if (botsOff)
             {
                 GUI.Label(new Rect(box.x + 12f, y + 2f, box.width - 24f, 36f), "Off right now. Turn them on in the F12 settings (Map section).", Gfx.Wrap);
+                y += 40f;
             }
+
+            // Make the custom icons something players can find without reading the code.
+            y += 10f;
+            GUI.Label(new Rect(box.x + 12f, y, box.width - 24f, 22f), "Change the icons", Gfx.Small);
+            GUI.Label(new Rect(box.x + 12f, y + 22f, box.width - 24f, 48f),
+                "Pick shapes and sizes in F12 (Marker icons, Marker sizes), or use your own PNGs:", Gfx.Wrap);
+            y += 70f;
+            if (GUI.Button(new Rect(box.x + 12f, y, box.width - 24f, 30f), "Open my icons folder", Gfx.Btn)) MarkerStyle.OpenFolder();
         }
 
         private float GuideSection(Rect box, float y, string title, GuideEntry[] entries)

@@ -22,8 +22,10 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 - **Hold to peek**: hold the open key to look at the map while you keep moving, let go to close it. A quick tap
   opens it as usual.
 - **Make it yours** in F12: a size and an icon for every marker type, colours for bots from other mods (RUAF, UNTAR
-  and so on), and task names on or off. You can also drop your own PNGs into an `icons` folder next to the DLL
-  (`scav.png`, `boss.png`, `extract.png`, `task.png`, `faction-ruaf.png` and so on).
+  and so on), and task names on or off.
+- **Your own icons**: open the tablet's *Guide* and click *Open my icons folder* (or tick *Open my icons folder* in
+  F12 under *6. Marker icons*). Put PNGs in there named after the marker they replace, like `scav.png`, `boss.png`,
+  `extract.png` or `task.png`, then restart the game. The `HOW-TO.txt` in that folder lists every name.
 
 Works solo and in Fika co-op. Fika is optional.
 
@@ -94,7 +96,7 @@ server/src/
 
 **1.2.0**: hold the open key to peek at the map while moving. Task names show under task markers (F12 to turn off).
 Bots from other mods (RUAF, UNTAR, ISB...) show under their own name with a colour you can set in F12. Every marker
-type gets its own size and icon in F12, or use your own PNGs from an `icons` folder. Team markers now only sync
+type gets its own size and icon in F12, or your own PNGs (Guide > Open my icons folder). Team markers now only sync
 when one is placed or removed and when you open the tablet, instead of every few seconds.
 
 **1.1.0**: building interiors (walls at your floor when you're inside), bodies on the map, and bosses and bots

@@ -30,6 +30,45 @@ namespace FieldTablet
 
         public static string IconFolder => Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? "", "icons");
 
+        /// <summary>File names players can use, shown in F12, the Guide and the how-to file.</summary>
+        public const string IconNames =
+            "you, teammate, extract, task, airdrop, team-marker, waypoint, boss, goon, guard, cultist, raider, pmc, scav, faction, body";
+
+        public const string HowTo =
+            "Your own map icons\r\n" +
+            "==================\r\n\r\n" +
+            "Put PNG pictures in this folder to replace Field Tablet's map icons. Restart the game after adding or changing them.\r\n\r\n" +
+            "Name each file after the marker it replaces:\r\n" +
+            "  you.png  teammate.png  extract.png  task.png  airdrop.png  team-marker.png  waypoint.png\r\n" +
+            "  boss.png  goon.png  guard.png  cultist.png  raider.png  pmc.png  scav.png  body.png\r\n" +
+            "  faction.png            = any bot from another mod (RUAF, UNTAR, ISB...)\r\n" +
+            "  faction-ruaf.png       = only RUAF bots (use the name shown when you hover the bot)\r\n\r\n" +
+            "Square pictures with a see-through background look best, 64x64 or 128x128.\r\n" +
+            "Your picture is drawn in its own colours. Sizes still come from F12 (4. Marker sizes).\r\n" +
+            "Delete a file to get the normal icon back.\r\n";
+
+        /// <summary>Makes the icons folder with a how-to file in it, so players can find the feature. Never touches their pictures.</summary>
+        public static void EnsureFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(IconFolder);
+                string howTo = Path.Combine(IconFolder, "HOW-TO.txt");
+                if (!File.Exists(howTo)) File.WriteAllText(howTo, HowTo);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning("Could not make the icons folder: " + ex.Message);
+            }
+        }
+
+        public static void OpenFolder()
+        {
+            EnsureFolder();
+            try { System.Diagnostics.Process.Start(IconFolder); }
+            catch (Exception ex) { Plugin.Log.LogWarning("Could not open the icons folder: " + ex.Message); }
+        }
+
         public static void Bind(ConfigFile config)
         {
             _config = config;
@@ -56,6 +95,18 @@ namespace FieldTablet
             Sizes[(int)MarkerType.Scav] = Sizes[(int)MarkerType.Faction] = bots;
             Sizes[(int)MarkerType.Body] = bodies;
 
+            var open = config.Bind(ShapeSection, "Open my icons folder", false, new ConfigDescription(
+                "Tick this to open the folder where you can put your own PNG icons (it unticks itself). " +
+                "A HOW-TO.txt in there lists the file names: " + IconNames + ". Restart the game after adding pictures.",
+                null, new ConfigurationManagerAttributes { Order = 100 }));
+            open.SettingChanged += (_, __) =>
+            {
+                if (!open.Value) return;
+                open.Value = false;
+                OpenFolder();
+            };
+            if (open.Value) open.Value = false;
+
             Shape(config, MarkerType.You, "You");
             Shape(config, MarkerType.Teammate, "Teammates");
             Shape(config, MarkerType.Extract, "Extracts");
@@ -77,7 +128,8 @@ namespace FieldTablet
         private static void Shape(ConfigFile config, MarkerType type, string name)
         {
             Shapes[(int)type] = config.Bind(ShapeSection, name, MarkerShape.Default,
-                "Icon used for " + name.ToLowerInvariant() + " on the map. Default = the normal one. A PNG in the icons folder still wins.");
+                "Icon used for " + name.ToLowerInvariant() + " on the map. Default = the normal one. " +
+                "For your own picture instead, use 'Open my icons folder' above.");
         }
 
         /// <summary>The shape picked in F12 for this marker type, or <paramref name="normal"/> when it's left on Default.</summary>
