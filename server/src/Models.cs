@@ -62,4 +62,6 @@ public class SharedMarker
     [JsonPropertyName("owner")] public string Owner { get; set; } = "";
     [JsonPropertyName("ownerName")] public string OwnerName { get; set; } = "";
     [JsonPropertyName("created")] public long Created { get; set; }
+    /// <summary>Profile id of the bot or player an enemy mark follows (empty for a fixed spot).</summary>
+    [JsonPropertyName("target")] public string Target { get; set; } = "";
 }

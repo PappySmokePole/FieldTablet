@@ -60,6 +60,7 @@ public class MarkerStore
                 marker.Name = Clean(marker.Name, 40);
                 marker.Owner = Clean(marker.Owner, 64);
                 marker.OwnerName = Clean(marker.OwnerName, 32);
+                marker.Target = Clean(marker.Target, 64);
                 marker.Kind = Math.Clamp(marker.Kind, 0, 31);
                 raid.Markers.Add(marker);
                 if (raid.Markers.Count > MaxMarkersPerRaid)

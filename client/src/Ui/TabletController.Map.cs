@@ -38,6 +38,7 @@ namespace FieldTablet
             public object Target;       // what a click selects
             public string Tooltip;
             public bool TooltipDistance;
+            public Player Follow;       // enemy mark on a bot: drawn where the bot is now, hidden once it dies
         }
 
         private sealed class WorldMark
@@ -46,6 +47,7 @@ namespace FieldTablet
             public Texture2D Icon;
             public Color Color;
             public string Label;
+            public Player Follow;
         }
 
         /// <summary>A task objective pin that was clicked.</summary>
@@ -310,6 +312,8 @@ namespace FieldTablet
                 bool mine = _markers.IsMine(marker);
                 if (TeamMarkers.IsEnemyMark(marker))
                 {
+                    // A mark on a bot follows it: the bot is looked up once here (pins are only rebuilt when markers change).
+                    var follow = string.IsNullOrEmpty(marker.target) ? null : _world.GetAlivePlayerByProfileID(marker.target);
                     _pins.Add(new Pin
                     {
                         World = marker.Position,
@@ -325,8 +329,9 @@ namespace FieldTablet
                         Tooltip = (_markers.IsOnlyMine(marker) ? "Enemy spotted (only you see it)" : "Enemy spotted by " + marker.ownerName)
                                   + "\nDisappears on its own" + (mine ? " (right-click to remove now)" : ""),
                         TooltipDistance = true,
+                        Follow = follow,
                     });
-                    _worldMarks.Add(new WorldMark { Position = marker.Position, Icon = Gfx.Triangle, Color = color, Label = "Enemy" });
+                    _worldMarks.Add(new WorldMark { Position = marker.Position, Icon = Gfx.Triangle, Color = color, Label = "Enemy", Follow = follow });
                     continue;
                 }
                 _pins.Add(new Pin
@@ -505,10 +510,19 @@ namespace FieldTablet
             Gfx.ShadowLabel(new Rect(view.width - 40f, 42f, 24f, 20f), "N", Gfx.MapLabel, Gfx.Text);
         }
 
+        /// <summary>Moves a followed mark to its bot; false once the bot is dead or gone (the mark then hides).</summary>
+        private static bool Following(Player player, ref Vector3 position)
+        {
+            if (player == null || player.HealthController == null || !player.HealthController.IsAlive) return false;
+            position = player.Position;
+            return true;
+        }
+
         private void DrawPins(Rect view)
         {
             foreach (var pin in _pins)
             {
+                if (pin.Follow != null && !Following(pin.Follow, ref pin.World)) continue;
                 var point = W2S(view, pin.World);
                 if (!OnScreen(view, point)) continue;
                 float scale = MarkerStyle.Scale(pin.Type);

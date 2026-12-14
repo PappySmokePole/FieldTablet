@@ -204,26 +204,83 @@ namespace FieldTablet
             return main;
         }
 
-        /// <summary>Shares an "enemy spotted" mark with the team; it runs out after the time set in F12.</summary>
-        private void MarkEnemy(Vector3 position, bool onlyMe)
+        /// <summary>
+        /// Shares an "enemy spotted" mark (or keeps it to yourself). If a bot or enemy player is at that spot, the mark
+        /// is tied to them and follows them until they die; otherwise it stays on the spot. It runs out after the F12 time.
+        /// </summary>
+        private void MarkEnemy(Vector3 position, bool onlyMe, Player target)
         {
-            _markers.Add(position, MarkerKinds.EnemyMarkName, MarkerKinds.Enemy, MyName, onlyMe);
+            if (target != null) position = target.Position;
+            _markers.Add(position, MarkerKinds.EnemyMarkName, MarkerKinds.Enemy, MyName, onlyMe, target?.ProfileId);
+            ShowToast((target != null ? "Enemy tagged" : "Spot marked") + (onlyMe ? " for you, " : " for the team, ")
+                      + Meters(Vector3.Distance(_me.Position, position)) + " away", MarkerKinds.ColorOf(MarkerKinds.Enemy));
         }
 
-        /// <summary>The mark-enemy key: marks the spot you are looking at (one ray when the key is pressed).</summary>
+        /// <summary>The closest living enemy (not you or a teammate) within <paramref name="radius"/> metres of a map point.</summary>
+        private Player EnemyNear(Vector3 point, float radius)
+        {
+            Player best = null;
+            float bestDistance = radius * radius;
+            foreach (var p in EnemiesAlive())
+            {
+                var d = p.Position - point;
+                float distance = d.x * d.x + d.z * d.z;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = p;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The enemy closest to your aim line, up to <paramref name="maxDistance"/> metres away (checked once per key press).</summary>
+        private Player EnemyOnAim(Ray ray, float maxDistance)
+        {
+            Player best = null;
+            float bestOff = float.MaxValue;
+            foreach (var p in EnemiesAlive())
+            {
+                var to = p.Position + Vector3.up - ray.origin;
+                float along = Vector3.Dot(to, ray.direction);
+                if (along < 1f || along > maxDistance) continue;
+                float off = Vector3.Cross(ray.direction, to).magnitude;
+                float allowed = 1.5f + along * 0.02f; // a bit wider far away
+                if (off < allowed && off / allowed < bestOff)
+                {
+                    bestOff = off / allowed;
+                    best = p;
+                }
+            }
+            return best;
+        }
+
+        private IEnumerable<Player> EnemiesAlive()
+        {
+            var players = _world?.AllAlivePlayersList;
+            if (players == null) yield break;
+            foreach (var p in players)
+            {
+                if (p == null || p == _me || p.IsYourPlayer || _humans.Contains(p) || _teammates.Contains(p)) continue;
+                if (p.HealthController == null || !p.HealthController.IsAlive) continue;
+                yield return p;
+            }
+        }
+
+        /// <summary>The mark-enemy keys: tag the enemy you are aiming at, or else mark the spot you are aiming at.</summary>
         private void MarkEnemyAhead(bool onlyMe)
         {
             var camera = WorldCamera();
             if (camera == null) return;
             var ray = new Ray(camera.transform.position + camera.transform.forward * 0.6f, camera.transform.forward);
-            if (!Physics.Raycast(ray, out RaycastHit hit, 500f, MapBuilder.GroundRayMask(), QueryTriggerInteraction.Ignore))
+            bool hitGround = Physics.Raycast(ray, out RaycastHit hit, 500f, MapBuilder.GroundRayMask(), QueryTriggerInteraction.Ignore);
+            var target = EnemyOnAim(ray, hitGround ? hit.distance + 3f : 500f);
+            if (target == null && !hitGround)
             {
-                ShowToast("Nothing to mark there (aim at the ground or a building, up to 500 m)", MarkerKinds.ColorOf(MarkerKinds.Enemy));
+                ShowToast("Nothing to mark there (aim at an enemy or the ground, up to 500 m)", MarkerKinds.ColorOf(MarkerKinds.Enemy));
                 return;
             }
-            MarkEnemy(hit.point, onlyMe);
-            ShowToast((onlyMe ? "Enemy marked for you, " : "Enemy marked for the team, ") + Meters(Vector3.Distance(_me.Position, hit.point)) + " away",
-                MarkerKinds.ColorOf(MarkerKinds.Enemy));
+            MarkEnemy(hitGround ? hit.point : target.Position, onlyMe, target);
         }
 
         private const float PeekHoldSeconds = 0.3f;

@@ -81,6 +81,7 @@ namespace FieldTablet
 
             foreach (var mark in _worldMarks)
             {
+                if (mark.Follow != null && !Following(mark.Follow, ref mark.Position)) continue;
                 float distance = Vector3.Distance(me, mark.Position);
                 if (distance > maxDistance || distance < 2f) continue;
                 var point = camera.WorldToScreenPoint(mark.Position + Vector3.up * 0.6f);

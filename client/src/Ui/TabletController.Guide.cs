@@ -40,7 +40,7 @@ namespace FieldTablet
                 Entry(MarkerType.Airdrop, Gfx.Square, 13f, Gfx.AirdropColor, "Airdrop"),
                 Entry(MarkerType.Waypoint, Gfx.Ring, 16f, Gfx.WaypointColor, "Your waypoint"),
                 Entry(MarkerType.TeamMarker, Gfx.Pin, 18f, MarkerKinds.ColorOf(MarkerKinds.Rally), "Team marker (colour = type)"),
-                Entry(MarkerType.Enemy, Gfx.Triangle, 15f, MarkerKinds.ColorOf(MarkerKinds.Enemy), "Enemy spotted (fades)"),
+                Entry(MarkerType.Enemy, Gfx.Triangle, 15f, MarkerKinds.ColorOf(MarkerKinds.Enemy), "Enemy mark (follows them)"),
             };
             _guideBots = new[]
             {
@@ -91,8 +91,8 @@ namespace FieldTablet
                 string you = Settings.MarkEnemyKey.Value.MainKey == KeyCode.None ? null : Settings.MarkEnemyKey.Value.ToString();
                 string team = Settings.MarkEnemyTeamKey.Value.MainKey == KeyCode.None ? null : Settings.MarkEnemyTeamKey.Value.ToString();
                 how = "Right-click the map: only you or for team.";
-                if (you == null && team == null) how += " Set keys in F12 to mark where you aim.";
-                else how += " Keys (where you aim):" + (you != null ? " " + you + " = you" : "") + (team != null ? " " + team + " = team" : "");
+                if (you == null && team == null) how += " Set keys in F12 to tag who you aim at.";
+                else how += " Keys (aim at them):" + (you != null ? " " + you + " = you" : "") + (team != null ? " " + team + " = team" : "");
             }
             GUI.Label(new Rect(box.x + 12f, y + 22f, box.width - 24f, 48f), how, Gfx.Wrap);
             y += 70f;

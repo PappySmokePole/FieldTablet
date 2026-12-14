@@ -227,13 +227,13 @@ namespace FieldTablet
                 y += 40f;
                 if (GUI.Button(new Rect(box.x + 10f, y, box.width - 20f, 34f), "Mark enemy (only you)", Gfx.MenuItem))
                 {
-                    MarkEnemy(_contextPos, true);
+                    MarkEnemy(_contextPos, true, EnemyNear(_contextPos, 15f));
                     _contextMenuOpen = false;
                 }
                 y += 40f;
                 if (GUI.Button(new Rect(box.x + 10f, y, box.width - 20f, 34f), "Mark enemy for team", Gfx.MenuItem))
                 {
-                    MarkEnemy(_contextPos, false);
+                    MarkEnemy(_contextPos, false, EnemyNear(_contextPos, 15f));
                     _contextMenuOpen = false;
                 }
             }

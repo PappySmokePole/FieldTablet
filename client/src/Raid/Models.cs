@@ -84,6 +84,7 @@ namespace FieldTablet
         public string owner;
         public string ownerName;
         public long created;
+        public string target; // profile id of the bot an enemy mark follows, or empty
 
         [JsonIgnore] public Vector3 Position => new Vector3(x, y, z);
     }

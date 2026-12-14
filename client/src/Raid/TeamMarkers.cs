@@ -67,7 +67,7 @@ namespace FieldTablet
             RebuildVisible();
         }
 
-        public void Add(Vector3 position, string name, int kind, string ownerName, bool onlyMe = false)
+        public void Add(Vector3 position, string name, int kind, string ownerName, bool onlyMe = false, string target = null)
         {
             var marker = new SharedMarker
             {
@@ -80,6 +80,7 @@ namespace FieldTablet
                 owner = _myId,
                 ownerName = ownerName,
                 created = DateTime.UtcNow.Ticks,
+                target = target ?? "",
             };
             if (marker.name.Length > 40) marker.name = marker.name.Substring(0, 40);
             _knownIds.Add(marker.id);
