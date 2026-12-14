@@ -32,6 +32,8 @@ namespace FieldTablet
         private string _raidKey;
         private string _location;
         private string _myId = "";
+        private readonly Dictionary<string, float> _firstSeen = new Dictionary<string, float>();
+        private float _nextExpiry = -1f; // when the next "enemy spotted" mark runs out (no timer: one time compare a frame)
 
         public bool HasPendingChanges => _pendingAdds.Count > 0 || _pendingRemoves.Count > 0;
 
@@ -52,6 +54,8 @@ namespace FieldTablet
             _sendingAdds = null;
             _sendingRemoves = null;
             _knownIds.Clear();
+            _firstSeen.Clear();
+            _nextExpiry = -1f;
             _request = null;
             _firstSyncDone = false;
             _wanted = false;
@@ -94,6 +98,37 @@ namespace FieldTablet
 
         public bool IsMine(SharedMarker marker) => marker.owner == _myId;
 
+        /// <summary>Quick "enemy spotted" marks run out after a while; everything else stays until removed.</summary>
+        public static bool IsEnemyMark(SharedMarker marker) => marker.kind == MarkerKinds.Enemy && marker.name == MarkerKinds.EnemyMarkName;
+
+        /// <summary>Seconds this enemy mark has left on this PC (counted from when this PC first saw it).</summary>
+        public float SecondsLeft(SharedMarker marker) =>
+            _firstSeen.TryGetValue(marker.id, out float seen) ? Mathf.Max(0f, seen + EnemyLifetime - Time.time) : EnemyLifetime;
+
+        private static float EnemyLifetime => Settings.EnemyMarkSeconds.Value;
+
+        /// <summary>Hides enemy marks that ran out, and removes your own from the server so late teammates don't get them.</summary>
+        private void ExpireEnemyMarks()
+        {
+            _nextExpiry = -1f;
+            float now = Time.time;
+            bool sent = false;
+            foreach (var marker in _server)
+            {
+                if (IsMine(marker) && IsEnemyMark(marker) && Expired(marker, now) && !_pendingRemoves.Contains(marker.id))
+                {
+                    _pendingRemoves.Add(marker.id);
+                    sent = true;
+                }
+            }
+            _pendingAdds.RemoveAll(marker => IsEnemyMark(marker) && Expired(marker, now));
+            if (sent) SyncSoon();
+            RebuildVisible();
+        }
+
+        private bool Expired(SharedMarker marker, float now) =>
+            _firstSeen.TryGetValue(marker.id, out float seen) && now >= seen + EnemyLifetime;
+
         /// <summary>Asks for one exchange with the server (tablet opened, or a marker changed).</summary>
         public void SyncSoon() => _wanted = true;
 
@@ -101,6 +136,7 @@ namespace FieldTablet
         public void Update()
         {
             if (_raidKey == null) return;
+            if (_nextExpiry >= 0f && Time.time >= _nextExpiry) ExpireEnemyMarks();
             if (_request != null)
             {
                 if (_request.IsDone) Finish();
@@ -169,12 +205,32 @@ namespace FieldTablet
             AddFrom(_server);
             AddFrom(_pendingAdds);
             if (_sendingAdds != null) AddFrom(_sendingAdds);
+            DropExpiredEnemyMarks();
 
             // Most syncs return the same list: only tell the map to redo its pins when something really changed.
             if (SameMarkers(_scratch, Visible)) return;
             Visible.Clear();
             Visible.AddRange(_scratch);
             Version++;
+
+            void DropExpiredEnemyMarks()
+            {
+                float now = Time.time;
+                _nextExpiry = -1f;
+                for (int i = _scratch.Count - 1; i >= 0; i--)
+                {
+                    var marker = _scratch[i];
+                    if (!IsEnemyMark(marker)) continue;
+                    if (!_firstSeen.TryGetValue(marker.id, out float seen)) _firstSeen[marker.id] = seen = now;
+                    float end = seen + EnemyLifetime;
+                    if (now >= end)
+                    {
+                        _scratch.RemoveAt(i);
+                        if (IsMine(marker)) _nextExpiry = now; // still on the server: take it off next frame
+                    }
+                    else if (_nextExpiry < 0f || end < _nextExpiry) _nextExpiry = end;
+                }
+            }
 
             void AddFrom(List<SharedMarker> source)
             {

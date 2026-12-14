@@ -40,6 +40,7 @@ namespace FieldTablet
                 Entry(MarkerType.Airdrop, Gfx.Square, 13f, Gfx.AirdropColor, "Airdrop"),
                 Entry(MarkerType.Waypoint, Gfx.Ring, 16f, Gfx.WaypointColor, "Your waypoint"),
                 Entry(MarkerType.TeamMarker, Gfx.Pin, 18f, MarkerKinds.ColorOf(MarkerKinds.Rally), "Team marker (colour = type)"),
+                Entry(MarkerType.Enemy, Gfx.Triangle, 15f, MarkerKinds.ColorOf(MarkerKinds.Enemy), "Enemy spotted (fades)"),
             };
             _guideBots = new[]
             {
@@ -66,7 +67,7 @@ namespace FieldTablet
 
             bool botsOff = !Settings.ShowBosses.Value && !Settings.ShowBots.Value && !Settings.ShowBodies.Value;
             float height = 14f + 24f + _guideMap.Length * GuideRow + 10f + 24f + _guideBots.Length * GuideRow + (botsOff ? 40f : 0f)
-                           + 10f + 70f + 34f + 8f;
+                           + 10f + 70f + 34f + 8f + 10f + 70f;
             var box = _guideRect = new Rect(10f, 10f, 250f, Mathf.Min(height, view.height - ToolbarHeight - 16f));
             GUI.Box(box, GUIContent.none, Gfx.Box);
 
@@ -79,6 +80,16 @@ namespace FieldTablet
                 GUI.Label(new Rect(box.x + 12f, y + 2f, box.width - 24f, 36f), "Off right now. Turn them on in the F12 settings (Map section).", Gfx.Wrap);
                 y += 40f;
             }
+
+            // Enemy marks are off by default: say how to turn them on and use them.
+            y += 10f;
+            GUI.Label(new Rect(box.x + 12f, y, box.width - 24f, 22f), "Mark enemies", Gfx.Small);
+            string how;
+            if (!Settings.MarkEnemies.Value) how = "Off. Turn on 'Mark enemies' in F12 (Markers) to share where you saw an enemy.";
+            else if (Settings.MarkEnemyKey.Value.MainKey == KeyCode.None) how = "Right-click the map, 'Mark enemy here'. Set a key in F12 to mark where you aim.";
+            else how = "Right-click the map, 'Mark enemy here', or press " + Settings.MarkEnemyKey.Value + " to mark where you aim.";
+            GUI.Label(new Rect(box.x + 12f, y + 22f, box.width - 24f, 48f), how, Gfx.Wrap);
+            y += 70f;
 
             // Make the custom icons something players can find without reading the code.
             y += 10f;

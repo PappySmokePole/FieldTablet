@@ -107,7 +107,11 @@ namespace FieldTablet
 
     internal static class MarkerKinds
     {
+        public const int Enemy = 3;
         public const int Rally = 4;
+
+        /// <summary>Name given to quick "Mark enemy" marks; these run out after a while (F12).</summary>
+        public const string EnemyMarkName = "Enemy spotted";
 
         public static readonly string[] Names = { "Boss", "Loot", "Danger", "Enemy", "Rally", "Note" };
 

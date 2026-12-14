@@ -26,6 +26,9 @@ namespace FieldTablet
         internal static ConfigEntry<bool> CacheMaps;
         internal static ConfigEntry<bool> ShowTaskNames;
         internal static ConfigEntry<bool> ShowInteriors;
+        internal static ConfigEntry<bool> MarkEnemies;
+        internal static ConfigEntry<float> EnemyMarkSeconds;
+        internal static ConfigEntry<KeyboardShortcut> MarkEnemyKey;
 
         internal static void Bind(ConfigFile cfg)
         {
@@ -42,6 +45,15 @@ namespace FieldTablet
 
             ShowWorldMarkers = cfg.Bind(markers, "Show markers in the world", true,
                 "Shows your waypoints and the team's shared markers on screen (with distance) when the tablet is closed.");
+            MarkEnemies = cfg.Bind(markers, "Mark enemies", false,
+                "Lets you mark where you saw an enemy. On the tablet: right-click (or double-click) the map and pick 'Mark enemy here'. " +
+                "Or set a key below to mark the spot you are looking at without opening the tablet. " +
+                "The mark is shared with your team (they see it the next time they open the tablet) and disappears on its own after a while.");
+            EnemyMarkSeconds = cfg.Bind(markers, "Enemy marks last (seconds)", 90f, new ConfigDescription(
+                "How long an enemy mark stays on the map before it disappears.", new AcceptableValueRange<float>(15f, 600f)));
+            MarkEnemyKey = cfg.Bind(markers, "Mark enemy key", KeyboardShortcut.Empty,
+                "Press to mark an enemy at the spot you are looking at (aim at it, up to 500 m), without opening the tablet. " +
+                "Needs 'Mark enemies' on. Empty = no key.");
             WorldMarkerMaxDistance = cfg.Bind(markers, "World marker max distance", 600f, new ConfigDescription(
                 "Markers further away than this (metres) are not drawn in the world.", new AcceptableValueRange<float>(25f, 3000f)));
 

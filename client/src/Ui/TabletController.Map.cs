@@ -308,6 +308,26 @@ namespace FieldTablet
             {
                 var color = MarkerKinds.ColorOf(marker.kind);
                 bool mine = _markers.IsMine(marker);
+                if (TeamMarkers.IsEnemyMark(marker))
+                {
+                    _pins.Add(new Pin
+                    {
+                        World = marker.Position,
+                        Type = MarkerType.Enemy,
+                        Icon = Gfx.Triangle,
+                        Size = 20f,
+                        Color = color,
+                        Label = "Enemy",
+                        LabelColor = color,
+                        LabelOffset = 19f,
+                        HitRadius = 13f,
+                        Target = marker,
+                        Tooltip = "Enemy spotted by " + marker.ownerName + "\nDisappears on its own" + (mine ? " (right-click to remove now)" : ""),
+                        TooltipDistance = true,
+                    });
+                    _worldMarks.Add(new WorldMark { Position = marker.Position, Icon = Gfx.Triangle, Color = color, Label = "Enemy" });
+                    continue;
+                }
                 _pins.Add(new Pin
                 {
                     World = marker.Position,

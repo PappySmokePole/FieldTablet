@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using BepInEx.Configuration;
 using Comfort.Common;
 using EFT;
 using UnityEngine;
@@ -77,7 +78,12 @@ namespace FieldTablet
             _host = host;
             _overlay = overlay;
             _markers.OnTeammateMarker = m =>
-                ShowToast($"{m.ownerName}: {MarkerKinds.NameOf(m.kind)} - {m.name}", MarkerKinds.ColorOf(m.kind));
+            {
+                if (TeamMarkers.IsEnemyMark(m))
+                    ShowToast($"{m.ownerName} spotted an enemy" + (_me != null ? " " + Meters(Vector3.Distance(_me.Position, m.Position)) + " from you" : ""), MarkerKinds.ColorOf(m.kind));
+                else
+                    ShowToast($"{m.ownerName}: {MarkerKinds.NameOf(m.kind)} - {m.name}", MarkerKinds.ColorOf(m.kind));
+            };
             TabletApi.Attach(this);
         }
 
@@ -135,6 +141,7 @@ namespace FieldTablet
             bool alive = _me.HealthController != null && _me.HealthController.IsAlive;
             if (!alive && _open) SetOpen(false);
             if (alive && !(_open && _draftActive)) HandleToggleKey();
+            if (alive && !_open && Settings.MarkEnemies.Value && KeyPressed(Settings.MarkEnemyKey.Value)) MarkEnemyAhead();
             if (_open && Input.GetKeyDown(KeyCode.Escape)) OnEscape();
 
             PumpQuests();
@@ -193,6 +200,27 @@ namespace FieldTablet
             return main;
         }
 
+        /// <summary>Shares an "enemy spotted" mark with the team; it runs out after the time set in F12.</summary>
+        private void MarkEnemy(Vector3 position)
+        {
+            _markers.Add(position, MarkerKinds.EnemyMarkName, MarkerKinds.Enemy, MyName);
+        }
+
+        /// <summary>The mark-enemy key: marks the spot you are looking at (one ray when the key is pressed).</summary>
+        private void MarkEnemyAhead()
+        {
+            var camera = WorldCamera();
+            if (camera == null) return;
+            var ray = new Ray(camera.transform.position + camera.transform.forward * 0.6f, camera.transform.forward);
+            if (!Physics.Raycast(ray, out RaycastHit hit, 500f, MapBuilder.GroundRayMask(), QueryTriggerInteraction.Ignore))
+            {
+                ShowToast("Nothing to mark there (aim at the ground or a building, up to 500 m)", MarkerKinds.ColorOf(MarkerKinds.Enemy));
+                return;
+            }
+            MarkEnemy(hit.point);
+            ShowToast("Enemy marked " + Meters(Vector3.Distance(_me.Position, hit.point)) + " away", MarkerKinds.ColorOf(MarkerKinds.Enemy));
+        }
+
         private const float PeekHoldSeconds = 0.3f;
 
         /// <summary>
@@ -231,9 +259,10 @@ namespace FieldTablet
         /// The open key went down this frame, with its modifiers (if any) held. Other keys held at the same time,
         /// like W or Shift while running, don't matter: BepInEx's IsDown fails when any other key is held.
         /// </summary>
-        private static bool TogglePressed()
+        private static bool TogglePressed() => KeyPressed(Settings.ToggleKey.Value);
+
+        private static bool KeyPressed(KeyboardShortcut shortcut)
         {
-            var shortcut = Settings.ToggleKey.Value;
             if (shortcut.MainKey == KeyCode.None || !Input.GetKeyDown(shortcut.MainKey)) return false;
             foreach (var modifier in shortcut.Modifiers)
             {

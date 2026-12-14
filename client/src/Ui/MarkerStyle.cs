@@ -8,7 +8,7 @@ namespace FieldTablet
 {
     internal enum MarkerShape { Default, Circle, Ring, Diamond, Square, Star, Triangle, Hexagon, Cross, Flag, Pin, Arrow }
 
-    internal enum MarkerType { You, Teammate, Extract, Task, Airdrop, TeamMarker, Waypoint, Boss, Goon, Guard, Cultist, Raider, Pmc, Scav, Faction, Body }
+    internal enum MarkerType { You, Teammate, Extract, Task, Airdrop, TeamMarker, Waypoint, Boss, Goon, Guard, Cultist, Raider, Pmc, Scav, Faction, Body, Enemy }
 
     /// <summary>
     /// Player choices for how map markers look: a size per marker type (F12), your own icons dropped into the
@@ -32,7 +32,7 @@ namespace FieldTablet
 
         /// <summary>File names players can use, shown in F12, the Guide and the how-to file.</summary>
         public const string IconNames =
-            "you, teammate, extract, task, airdrop, team-marker, waypoint, boss, goon, guard, cultist, raider, pmc, scav, faction, body";
+            "you, teammate, extract, task, airdrop, team-marker, waypoint, boss, goon, guard, cultist, raider, pmc, scav, faction, body, enemy";
 
         public const string HowTo =
             "Your own map icons\r\n" +
@@ -41,6 +41,7 @@ namespace FieldTablet
             "Name each file after the marker it replaces:\r\n" +
             "  you.png  teammate.png  extract.png  task.png  airdrop.png  team-marker.png  waypoint.png\r\n" +
             "  boss.png  goon.png  guard.png  cultist.png  raider.png  pmc.png  scav.png  body.png\r\n" +
+            "  enemy.png              = 'Enemy spotted' marks (F12: Mark enemies)\r\n" +
             "  faction.png            = any bot from another mod (RUAF, UNTAR, ISB...)\r\n" +
             "  faction-ruaf.png       = only RUAF bots (use the name shown when you hover the bot)\r\n\r\n" +
             "Square pictures with a see-through background look best, 64x64 or 128x128.\r\n" +
@@ -82,6 +83,7 @@ namespace FieldTablet
             var bosses = Size(config, "Bosses", "Bosses, their guards and the Goons.");
             var bots = Size(config, "Other bots", "Scavs, PMC bots, raiders, rogues, cultists and bots from other mods.");
             var bodies = Size(config, "Bodies", "Body markers.");
+            var enemies = Size(config, "Enemy marks", "'Enemy spotted' marks you and your team place.");
 
             Sizes[(int)MarkerType.You] = you;
             Sizes[(int)MarkerType.Teammate] = mates;
@@ -94,6 +96,7 @@ namespace FieldTablet
             Sizes[(int)MarkerType.Cultist] = Sizes[(int)MarkerType.Raider] = Sizes[(int)MarkerType.Pmc] = bots;
             Sizes[(int)MarkerType.Scav] = Sizes[(int)MarkerType.Faction] = bots;
             Sizes[(int)MarkerType.Body] = bodies;
+            Sizes[(int)MarkerType.Enemy] = enemies;
 
             var open = config.Bind(ShapeSection, "Open my icons folder", false, new ConfigDescription(
                 "Tick this to open the folder where you can put your own PNG icons (it unticks itself). " +
@@ -123,6 +126,7 @@ namespace FieldTablet
             Shape(config, MarkerType.Scav, "Scavs");
             Shape(config, MarkerType.Faction, "Bots from other mods");
             Shape(config, MarkerType.Body, "Bodies");
+            Shape(config, MarkerType.Enemy, "Enemy marks");
         }
 
         private static void Shape(ConfigFile config, MarkerType type, string name)
