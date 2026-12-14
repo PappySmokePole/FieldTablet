@@ -101,7 +101,7 @@ namespace FieldTablet
             y += 10f;
             GUI.Label(new Rect(box.x + 12f, y, box.width - 24f, 22f), "Minimap", Gfx.Small);
             GUI.Label(new Rect(box.x + 12f, y + 22f, box.width - 24f, 48f), MinimapOn
-                ? "On. Click Minimap on the toolbar to move or resize it."
+                ? "On. Click 'Move minimap' on the toolbar to move or resize it."
                 : "Off. Turn on 'Show minimap' in F12 (7. Minimap) for a small map on screen.", Gfx.Wrap);
             y += 70f;
 

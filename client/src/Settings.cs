@@ -95,11 +95,12 @@ namespace FieldTablet
 
             const string mini = "7. Minimap";
             ShowMinimap = cfg.Bind(mini, "Show minimap", false, new ConfigDescription(
-                "Shows a small north-up map in a corner of the screen while the tablet is closed. To move or resize it, " +
-                "open the tablet and click Minimap on the map toolbar, then drag it where you want it.",
+                "Shows a small north-up map on screen while the tablet is closed. HOW TO MOVE OR RESIZE IT: in raid, open the tablet " +
+                "and click 'Move minimap' on the map toolbar (bottom of the map). Then drag the minimap where you want it, drag its " +
+                "bottom-right corner to resize it, scroll over it to zoom, and click Done.",
                 null, new ConfigurationManagerAttributes { Order = 10 }));
             MinimapSize = cfg.Bind(mini, "Minimap size", 280f, new ConfigDescription(
-                "Width and height of the minimap (on a 1080p screen).", new AcceptableValueRange<float>(120f, 700f),
+                "Width and height of the minimap (on a 1080p screen). You can also drag its corner after clicking 'Move minimap' on the tablet.", new AcceptableValueRange<float>(120f, 700f),
                 new ConfigurationManagerAttributes { Order = 9 }));
             MinimapRange = cfg.Bind(mini, "Minimap range (metres)", 200f, new ConfigDescription(
                 "How many metres across the minimap shows. Smaller = more zoomed in.", new AcceptableValueRange<float>(60f, 800f),
@@ -108,10 +109,10 @@ namespace FieldTablet
                 "How see-through the minimap's map picture is. Markers stay solid.", new AcceptableValueRange<float>(0.2f, 1f),
                 new ConfigurationManagerAttributes { Order = 7 }));
             MinimapX = cfg.Bind(mini, "Minimap position across", 1f, new ConfigDescription(
-                "0 = left edge of the screen, 1 = right edge. Easier: drag it from the tablet (Minimap button).",
+                "0 = left edge of the screen, 1 = right edge. Easier: in raid, open the tablet and click 'Move minimap'.",
                 new AcceptableValueRange<float>(0f, 1f), new ConfigurationManagerAttributes { Order = 6 }));
             MinimapY = cfg.Bind(mini, "Minimap position down", 0.03f, new ConfigDescription(
-                "0 = top of the screen, 1 = bottom. Easier: drag it from the tablet (Minimap button).",
+                "0 = top of the screen, 1 = bottom. Easier: in raid, open the tablet and click 'Move minimap'.",
                 new AcceptableValueRange<float>(0f, 1f), new ConfigurationManagerAttributes { Order = 5 }));
 
             MarkerStyle.Bind(cfg);

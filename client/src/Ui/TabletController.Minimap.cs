@@ -5,7 +5,7 @@ namespace FieldTablet
     /// <summary>
     /// A small north-up map in a corner of the screen while the tablet is closed (off by default, F12 > 7. Minimap).
     /// It reuses the tablet's map picture and the pins that are already built, centred on you; nothing extra is
-    /// collected for it, and it is only drawn on the frame's repaint. Move and resize it from the tablet's toolbar.
+    /// collected for it, and it is only drawn on the frame's repaint. Moved and resized with the tablet's 'Move minimap' button.
     /// </summary>
     internal sealed partial class TabletController
     {
@@ -103,7 +103,7 @@ namespace FieldTablet
             var panel = new Rect(VirtualWidth / 2f - 230f, VirtualHeight / 2f - 70f, 460f, 140f);
             if (panel.Overlaps(frame)) panel.y = frame.yMax + 20f > VirtualHeight - panel.height ? frame.y - panel.height - 20f : frame.yMax + 20f;
             GUI.Box(panel, GUIContent.none, Gfx.Box);
-            GUI.Label(new Rect(panel.x + 16f, panel.y + 10f, panel.width - 32f, 26f), "Minimap", Gfx.Header);
+            GUI.Label(new Rect(panel.x + 16f, panel.y + 10f, panel.width - 32f, 26f), "Move minimap", Gfx.Header);
             GUI.Label(new Rect(panel.x + 16f, panel.y + 38f, panel.width - 32f, 50f),
                 "Drag it to move it. Drag the bottom-right corner to resize it. Scroll over it to zoom.", Gfx.Wrap);
             bool done = GUI.Button(new Rect(panel.x + panel.width - 116f, panel.yMax - 44f, 100f, 32f), "Done", Gfx.Btn);

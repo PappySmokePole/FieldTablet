@@ -26,7 +26,7 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
   the spot. Marks go away on their own after 90 seconds (change it in F12). Team marks show up for your mates the next
   time they open their tablet.
 - **Minimap** (**off by default**): turn on *Show minimap* in F12 under *7. Minimap* for a small north-up map on
-  screen while the tablet is closed. To move or resize it, open the tablet and click *Minimap* on the toolbar, then
+  screen while the tablet is closed. To move or resize it, open the tablet and click *Move minimap* on the toolbar, then
   drag it, drag its corner, or scroll over it to zoom.
 - **Hold to peek**: hold the open key to look at the map while you keep moving, let go to close it. A quick tap
   opens it as usual.
@@ -104,7 +104,7 @@ server/src/
 ## Changes
 
 **1.4.0**: north is now at the top of the map (it was upside down on most maps, and sideways on Factory and Labs).
-New minimap, off by default (F12 > *7. Minimap*), that you can move and resize from the tablet's toolbar.
+New minimap, off by default (F12 > *7. Minimap*), that you can move and resize with *Move minimap* on the tablet's toolbar.
 Your saved maps are kept.
 
 **1.3.0**: mark enemies, for yourself or your team (off by default, F12 > *2. Markers*). The mark follows whoever
