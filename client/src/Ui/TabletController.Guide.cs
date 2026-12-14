@@ -86,8 +86,14 @@ namespace FieldTablet
             GUI.Label(new Rect(box.x + 12f, y, box.width - 24f, 22f), "Mark enemies", Gfx.Small);
             string how;
             if (!Settings.MarkEnemies.Value) how = "Off. Turn on 'Mark enemies' in F12 (Markers) to share where you saw an enemy.";
-            else if (Settings.MarkEnemyKey.Value.MainKey == KeyCode.None) how = "Right-click the map, 'Mark enemy here'. Set a key in F12 to mark where you aim.";
-            else how = "Right-click the map, 'Mark enemy here', or press " + Settings.MarkEnemyKey.Value + " to mark where you aim.";
+            else
+            {
+                string you = Settings.MarkEnemyKey.Value.MainKey == KeyCode.None ? null : Settings.MarkEnemyKey.Value.ToString();
+                string team = Settings.MarkEnemyTeamKey.Value.MainKey == KeyCode.None ? null : Settings.MarkEnemyTeamKey.Value.ToString();
+                how = "Right-click the map: only you or for team.";
+                if (you == null && team == null) how += " Set keys in F12 to mark where you aim.";
+                else how += " Keys (where you aim):" + (you != null ? " " + you + " = you" : "") + (team != null ? " " + team + " = team" : "");
+            }
             GUI.Label(new Rect(box.x + 12f, y + 22f, box.width - 24f, 48f), how, Gfx.Wrap);
             y += 70f;
 

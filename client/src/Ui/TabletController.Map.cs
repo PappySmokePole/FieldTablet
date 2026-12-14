@@ -322,7 +322,8 @@ namespace FieldTablet
                         LabelOffset = 19f,
                         HitRadius = 13f,
                         Target = marker,
-                        Tooltip = "Enemy spotted by " + marker.ownerName + "\nDisappears on its own" + (mine ? " (right-click to remove now)" : ""),
+                        Tooltip = (_markers.IsOnlyMine(marker) ? "Enemy spotted (only you see it)" : "Enemy spotted by " + marker.ownerName)
+                                  + "\nDisappears on its own" + (mine ? " (right-click to remove now)" : ""),
                         TooltipDistance = true,
                     });
                     _worldMarks.Add(new WorldMark { Position = marker.Position, Icon = Gfx.Triangle, Color = color, Label = "Enemy" });

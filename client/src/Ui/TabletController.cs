@@ -141,7 +141,11 @@ namespace FieldTablet
             bool alive = _me.HealthController != null && _me.HealthController.IsAlive;
             if (!alive && _open) SetOpen(false);
             if (alive && !(_open && _draftActive)) HandleToggleKey();
-            if (alive && !_open && Settings.MarkEnemies.Value && KeyPressed(Settings.MarkEnemyKey.Value)) MarkEnemyAhead();
+            if (alive && !_open && Settings.MarkEnemies.Value)
+            {
+                if (KeyPressed(Settings.MarkEnemyKey.Value)) MarkEnemyAhead(true);
+                else if (KeyPressed(Settings.MarkEnemyTeamKey.Value)) MarkEnemyAhead(false);
+            }
             if (_open && Input.GetKeyDown(KeyCode.Escape)) OnEscape();
 
             PumpQuests();
@@ -201,13 +205,13 @@ namespace FieldTablet
         }
 
         /// <summary>Shares an "enemy spotted" mark with the team; it runs out after the time set in F12.</summary>
-        private void MarkEnemy(Vector3 position)
+        private void MarkEnemy(Vector3 position, bool onlyMe)
         {
-            _markers.Add(position, MarkerKinds.EnemyMarkName, MarkerKinds.Enemy, MyName);
+            _markers.Add(position, MarkerKinds.EnemyMarkName, MarkerKinds.Enemy, MyName, onlyMe);
         }
 
         /// <summary>The mark-enemy key: marks the spot you are looking at (one ray when the key is pressed).</summary>
-        private void MarkEnemyAhead()
+        private void MarkEnemyAhead(bool onlyMe)
         {
             var camera = WorldCamera();
             if (camera == null) return;
@@ -217,8 +221,9 @@ namespace FieldTablet
                 ShowToast("Nothing to mark there (aim at the ground or a building, up to 500 m)", MarkerKinds.ColorOf(MarkerKinds.Enemy));
                 return;
             }
-            MarkEnemy(hit.point);
-            ShowToast("Enemy marked " + Meters(Vector3.Distance(_me.Position, hit.point)) + " away", MarkerKinds.ColorOf(MarkerKinds.Enemy));
+            MarkEnemy(hit.point, onlyMe);
+            ShowToast((onlyMe ? "Enemy marked for you, " : "Enemy marked for the team, ") + Meters(Vector3.Distance(_me.Position, hit.point)) + " away",
+                MarkerKinds.ColorOf(MarkerKinds.Enemy));
         }
 
         private const float PeekHoldSeconds = 0.3f;

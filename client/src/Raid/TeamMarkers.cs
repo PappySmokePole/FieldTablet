@@ -21,6 +21,7 @@ namespace FieldTablet
 
         private List<SharedMarker> _server = new List<SharedMarker>();
         private readonly List<SharedMarker> _pendingAdds = new List<SharedMarker>();
+        private readonly List<SharedMarker> _local = new List<SharedMarker>(); // "only you" enemy marks, never sent
         private readonly List<string> _pendingRemoves = new List<string>();
         private List<SharedMarker> _sendingAdds;
         private List<string> _sendingRemoves;
@@ -51,6 +52,7 @@ namespace FieldTablet
             _server = new List<SharedMarker>();
             _pendingAdds.Clear();
             _pendingRemoves.Clear();
+            _local.Clear();
             _sendingAdds = null;
             _sendingRemoves = null;
             _knownIds.Clear();
@@ -65,7 +67,7 @@ namespace FieldTablet
             RebuildVisible();
         }
 
-        public void Add(Vector3 position, string name, int kind, string ownerName)
+        public void Add(Vector3 position, string name, int kind, string ownerName, bool onlyMe = false)
         {
             var marker = new SharedMarker
             {
@@ -81,14 +83,21 @@ namespace FieldTablet
             };
             if (marker.name.Length > 40) marker.name = marker.name.Substring(0, 40);
             _knownIds.Add(marker.id);
-            _pendingAdds.Add(marker);
-            SyncSoon();
+            if (onlyMe)
+            {
+                _local.Add(marker);
+            }
+            else
+            {
+                _pendingAdds.Add(marker);
+                SyncSoon();
+            }
             RebuildVisible();
         }
 
         public void Remove(SharedMarker marker)
         {
-            if (!_pendingAdds.Remove(marker))
+            if (!_local.Remove(marker) && !_pendingAdds.Remove(marker))
             {
                 _pendingRemoves.Add(marker.id);
                 SyncSoon();
@@ -97,6 +106,9 @@ namespace FieldTablet
         }
 
         public bool IsMine(SharedMarker marker) => marker.owner == _myId;
+
+        /// <summary>A mark only this player sees (never sent to the server).</summary>
+        public bool IsOnlyMine(SharedMarker marker) => _local.Contains(marker);
 
         /// <summary>Quick "enemy spotted" marks run out after a while; everything else stays until removed.</summary>
         public static bool IsEnemyMark(SharedMarker marker) => marker.kind == MarkerKinds.Enemy && marker.name == MarkerKinds.EnemyMarkName;
@@ -122,6 +134,7 @@ namespace FieldTablet
                 }
             }
             _pendingAdds.RemoveAll(marker => IsEnemyMark(marker) && Expired(marker, now));
+            _local.RemoveAll(marker => Expired(marker, now));
             if (sent) SyncSoon();
             RebuildVisible();
         }
@@ -204,6 +217,7 @@ namespace FieldTablet
             var seen = new HashSet<string>();
             AddFrom(_server);
             AddFrom(_pendingAdds);
+            AddFrom(_local);
             if (_sendingAdds != null) AddFrom(_sendingAdds);
             DropExpiredEnemyMarks();
 
@@ -226,7 +240,7 @@ namespace FieldTablet
                     if (now >= end)
                     {
                         _scratch.RemoveAt(i);
-                        if (IsMine(marker)) _nextExpiry = now; // still on the server: take it off next frame
+                        if (IsMine(marker)) _nextExpiry = now; // still on the server (or in your list): take it off next frame
                     }
                     else if (_nextExpiry < 0f || end < _nextExpiry) _nextExpiry = end;
                 }

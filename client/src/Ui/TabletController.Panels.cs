@@ -200,7 +200,7 @@ namespace FieldTablet
         private void DrawContextMenu(Rect view)
         {
             bool enemies = Settings.MarkEnemies.Value;
-            var box = _popupRect = PopupAt(view, _contextPos, 250f, enemies ? 200f : 160f);
+            var box = _popupRect = PopupAt(view, _contextPos, 250f, enemies ? 240f : 160f);
             GUI.Box(box, GUIContent.none, Gfx.Box);
             GUI.Label(new Rect(box.x + 14f, box.y + 6f, box.width - 28f, 24f), "Here:", Gfx.Small);
             GUI.Label(new Rect(box.x + 14f, box.y + 6f, box.width - 28f, 24f), Meters(Vector3.Distance(_me.Position, _contextPos)), Gfx.RightTiny);
@@ -225,9 +225,15 @@ namespace FieldTablet
             if (enemies)
             {
                 y += 40f;
-                if (GUI.Button(new Rect(box.x + 10f, y, box.width - 20f, 34f), "Mark enemy here", Gfx.MenuItem))
+                if (GUI.Button(new Rect(box.x + 10f, y, box.width - 20f, 34f), "Mark enemy (only you)", Gfx.MenuItem))
                 {
-                    MarkEnemy(_contextPos);
+                    MarkEnemy(_contextPos, true);
+                    _contextMenuOpen = false;
+                }
+                y += 40f;
+                if (GUI.Button(new Rect(box.x + 10f, y, box.width - 20f, 34f), "Mark enemy for team", Gfx.MenuItem))
+                {
+                    MarkEnemy(_contextPos, false);
                     _contextMenuOpen = false;
                 }
             }
