@@ -106,7 +106,7 @@ namespace FieldTablet
             }
 
             var upload = Stopwatch.StartNew();
-            map.Texture = MapShader.Upload(w, h, pixels);
+            map.Texture = MapShader.Upload(w, h, pixels, map.TextureTurn);
             map.Heights = heights;
             map.Progress = 1f;
             map.Ready = true;

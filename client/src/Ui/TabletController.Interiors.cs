@@ -23,7 +23,7 @@ namespace FieldTablet
         private float _nextInsideCheck;
         private WallTile _wallHere; // the tile you're standing in (for the progress line)
 
-        private bool InteriorsWanted => Settings.ShowInteriors.Value && !_wallsOff && !_indoorMap && !_floorMode
+        private bool InteriorsWanted => Settings.ShowInteriors.Value && !_wallsOff && !_indoorMap && !_floorMode && (_mapTurn & 1) == 0
                                         && _surface != null && _surface.Ready && _surface.Heights != null
                                         && !string.IsNullOrEmpty(_location);
 
@@ -137,20 +137,8 @@ namespace FieldTablet
             }
         }
 
-        private void DrawWallTile(Rect view, WallTile tile)
-        {
-            float size = WallPlan.TileSize;
-            float minX = Mathf.Max(_camX - view.width / 2f / _ppm, tile.MinX);
-            float maxX = Mathf.Min(_camX + view.width / 2f / _ppm, tile.MinX + size);
-            float minZ = Mathf.Max(_camZ - view.height / 2f / _ppm, tile.MinZ);
-            float maxZ = Mathf.Min(_camZ + view.height / 2f / _ppm, tile.MinZ + size);
-            if (maxX <= minX || maxZ <= minZ) return;
-
-            var topLeft = W2S(view, new Vector3(minX, 0f, maxZ));
-            var bottomRight = W2S(view, new Vector3(maxX, 0f, minZ));
-            var uv = Rect.MinMaxRect((minX - tile.MinX) / size, (minZ - tile.MinZ) / size, (maxX - tile.MinX) / size, (maxZ - tile.MinZ) / size);
-            GUI.DrawTextureWithTexCoords(Rect.MinMaxRect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y), tile.Texture, uv);
-        }
+        private void DrawWallTile(Rect view, WallTile tile) =>
+            DrawWorldImage(view, tile.Texture, 0, tile.MinX, tile.MinZ, WallPlan.TileSize, WallPlan.TileSize);
 
         /// <summary>Runs a wall job so that an exception only turns interiors off for this raid; it never reaches the game.</summary>
         private IEnumerator GuardedWalls(IEnumerator job, WallTile tile)

@@ -129,8 +129,14 @@ namespace FieldTablet
             }
         }
 
-        public static Texture2D Upload(int w, int h, Color32[] pixels)
+        /// <summary>Makes the GPU texture. <paramref name="turn"/> quarter turns are baked in (only Factory and Labs need it).</summary>
+        public static Texture2D Upload(int w, int h, Color32[] pixels, int turn = 0)
         {
+            if ((turn & 1) == 1)
+            {
+                pixels = TurnPixels(w, h, pixels, turn);
+                (w, h) = (h, w);
+            }
             var texture = new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
@@ -140,6 +146,25 @@ namespace FieldTablet
             texture.SetPixels32(pixels);
             texture.Apply(false, true); // frees the CPU copy
             return texture;
+        }
+
+        /// <summary>A copy of the pixels turned by a quarter turn (1 or 3), the same way the map view turns.</summary>
+        public static Color32[] TurnPixels(int w, int h, Color32[] pixels, int turn)
+        {
+            var turned = new Color32[pixels.Length];
+            int outW = h;
+            for (int y = 0; y < h; y++)
+            {
+                int row = y * w;
+                for (int x = 0; x < w; x++)
+                {
+                    int i, j;
+                    if ((turn & 3) == 1) { i = h - 1 - y; j = x; }
+                    else { i = y; j = w - 1 - x; }
+                    turned[j * outW + i] = pixels[row + x];
+                }
+            }
+            return turned;
         }
     }
 }

@@ -35,6 +35,7 @@ namespace FieldTablet
         public static readonly Color LinkDown = new Color(1.00f, 0.55f, 0.15f);
         public static readonly Color LinkUp = new Color(0.35f, 0.90f, 0.50f);
         public static readonly Color MapBackground = new Color(0.03f, 0.04f, 0.04f, 1f);
+        public static readonly Color MiniBorder = new Color(0.24f, 0.27f, 0.26f, 0.9f);
         public static readonly Color GridLine = new Color(0.7f, 1f, 0.9f, 0.07f);
         public static readonly Color ProgressBack = new Color(0.15f, 0.2f, 0.2f);
         public static readonly Color ItemDot = new Color(0.1f, 0.1f, 0.1f, 0.9f);
@@ -68,6 +69,15 @@ namespace FieldTablet
             GUI.color = c;
             GUI.DrawTexture(r, White);
             GUI.color = old;
+        }
+
+        /// <summary>A 2-pixel outline around a rectangle.</summary>
+        public static void Frame(Rect r, Color c)
+        {
+            Rect(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, 2f), c);
+            Rect(new Rect(r.x - 2f, r.yMax, r.width + 4f, 2f), c);
+            Rect(new Rect(r.x - 2f, r.y, 2f, r.height), c);
+            Rect(new Rect(r.xMax, r.y, 2f, r.height), c);
         }
 
         /// <summary>Icon centred on a point, with a soft dark outline so it reads on any map colour.</summary>

@@ -30,6 +30,12 @@ namespace FieldTablet
         internal static ConfigEntry<float> EnemyMarkSeconds;
         internal static ConfigEntry<KeyboardShortcut> MarkEnemyKey;
         internal static ConfigEntry<KeyboardShortcut> MarkEnemyTeamKey;
+        internal static ConfigEntry<bool> ShowMinimap;
+        internal static ConfigEntry<float> MinimapSize;
+        internal static ConfigEntry<float> MinimapRange;
+        internal static ConfigEntry<float> MinimapOpacity;
+        internal static ConfigEntry<float> MinimapX;
+        internal static ConfigEntry<float> MinimapY;
 
         internal static void Bind(ConfigFile cfg)
         {
@@ -86,6 +92,27 @@ namespace FieldTablet
                 "Saves the generated map so the next raid on the same map opens instantly (BepInEx/cache/FieldTablet).");
             ShowTaskNames = cfg.Bind(map, "Show task names", true,
                 "Shows the task name under every task marker at any zoom (otherwise only when zoomed in).");
+
+            const string mini = "7. Minimap";
+            ShowMinimap = cfg.Bind(mini, "Show minimap", false, new ConfigDescription(
+                "Shows a small north-up map in a corner of the screen while the tablet is closed. To move or resize it, " +
+                "open the tablet and click Minimap on the map toolbar, then drag it where you want it.",
+                null, new ConfigurationManagerAttributes { Order = 10 }));
+            MinimapSize = cfg.Bind(mini, "Minimap size", 280f, new ConfigDescription(
+                "Width and height of the minimap (on a 1080p screen).", new AcceptableValueRange<float>(120f, 700f),
+                new ConfigurationManagerAttributes { Order = 9 }));
+            MinimapRange = cfg.Bind(mini, "Minimap range (metres)", 200f, new ConfigDescription(
+                "How many metres across the minimap shows. Smaller = more zoomed in.", new AcceptableValueRange<float>(60f, 800f),
+                new ConfigurationManagerAttributes { Order = 8 }));
+            MinimapOpacity = cfg.Bind(mini, "Minimap opacity", 0.85f, new ConfigDescription(
+                "How see-through the minimap's map picture is. Markers stay solid.", new AcceptableValueRange<float>(0.2f, 1f),
+                new ConfigurationManagerAttributes { Order = 7 }));
+            MinimapX = cfg.Bind(mini, "Minimap position across", 1f, new ConfigDescription(
+                "0 = left edge of the screen, 1 = right edge. Easier: drag it from the tablet (Minimap button).",
+                new AcceptableValueRange<float>(0f, 1f), new ConfigurationManagerAttributes { Order = 6 }));
+            MinimapY = cfg.Bind(mini, "Minimap position down", 0.03f, new ConfigDescription(
+                "0 = top of the screen, 1 = bottom. Easier: drag it from the tablet (Minimap button).",
+                new AcceptableValueRange<float>(0f, 1f), new ConfigurationManagerAttributes { Order = 5 }));
 
             MarkerStyle.Bind(cfg);
         }

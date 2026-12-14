@@ -158,7 +158,7 @@ namespace FieldTablet
                 _extracts.RefreshIfChanged();
                 RefreshAirdrops();
                 RefreshTeammates();
-                if (_open) RefreshBots();
+                if (_open || MinimapOn) RefreshBots();
                 if (_surfaceRetryAt >= 0f && Time.time >= _surfaceRetryAt && _surface == null && !_surfaceLoading) BuildSurface();
             }
             if (_open && Time.time >= _nextQuestRefresh)
@@ -177,7 +177,7 @@ namespace FieldTablet
         private bool NeedsGui()
         {
             if (_world == null || !_raidReady || _me == null) return false;
-            if (_open || _toasts.Count > 0) return true;
+            if (_open || _toasts.Count > 0 || MinimapOn) return true;
             return Settings.ShowWorldMarkers.Value && _worldMarks.Count > 0;
         }
 
@@ -351,6 +351,7 @@ namespace FieldTablet
             _raidReady = true;
             _location = _world.LocationId ?? "unknown";
             _locationName = LocationName(_location);
+            _mapTurn = NorthTurn(_location);
             Plugin.Log.LogInfo($"Raid on {_location}, you are {MyName}.");
 
             // Zones weren't loaded yet when the world appeared (common for Fika clients): scan once more now.
@@ -362,7 +363,7 @@ namespace FieldTablet
 
             _surfaceLoading = true;
             string loadingFor = _location;
-            StartRoutine(MapCache.Load(_location, Settings.MapResolution.Value, cached =>
+            StartRoutine(MapCache.Load(_location, Settings.MapResolution.Value, _mapTurn, cached =>
             {
                 _surfaceLoading = false;
                 if (loadingFor != _location)
@@ -461,6 +462,7 @@ namespace FieldTablet
         {
             if (open == _open) return;
             _open = open;
+            _minimapEdit = false;
             if (open)
             {
                 _unblockInputFrame = -1;
@@ -489,7 +491,8 @@ namespace FieldTablet
 
         private void OnEscape()
         {
-            if (_contextMenuOpen) _contextMenuOpen = false;
+            if (_minimapEdit) _minimapEdit = false;
+            else if (_contextMenuOpen) _contextMenuOpen = false;
             else if (_draftActive) _draftActive = false;
             else if (_selected != null) _selected = null;
             else SetOpen(false);
@@ -658,11 +661,13 @@ namespace FieldTablet
             StartRoutine(BuildThenFlag(MapBuilder.Build(_surface, _topY, _location, resolution)));
         }
 
-        private static MapData NewMapData(float minX, float minZ, float sizeX, float sizeZ, int resolution)
+        private MapData NewMapData(float minX, float minZ, float sizeX, float sizeZ, int resolution)
         {
             int width = sizeX >= sizeZ ? resolution : Mathf.Max(64, Mathf.RoundToInt(resolution * sizeX / sizeZ));
             int height = sizeZ >= sizeX ? resolution : Mathf.Max(64, Mathf.RoundToInt(resolution * sizeZ / sizeX));
-            return new MapData { MinX = minX, MinZ = minZ, SizeX = sizeX, SizeZ = sizeZ, Width = width, Height = height };
+            // Quarter-turn maps (Factory, Labs) get the turn baked into the picture; a half turn is done when drawing.
+            int textureTurn = (_mapTurn & 1) == 1 ? _mapTurn : 0;
+            return new MapData { MinX = minX, MinZ = minZ, SizeX = sizeX, SizeZ = sizeZ, Width = width, Height = height, TextureTurn = textureTurn };
         }
 
         // ---------- waypoints, markers, messages ----------

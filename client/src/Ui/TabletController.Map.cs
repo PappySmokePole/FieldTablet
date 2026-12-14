@@ -116,7 +116,8 @@ namespace FieldTablet
             _camZ = position.z;
             if (!_viewInit && _surface != null)
             {
-                _ppm = Mathf.Max(0.3f, Mathf.Min(1100f / _surface.SizeX, 860f / _surface.SizeZ) * 2.2f);
+                var size = TurnedSize(_surface.SizeX, _surface.SizeZ);
+                _ppm = Mathf.Max(0.3f, Mathf.Min(1100f / size.x, 860f / size.y) * 2.2f);
                 _viewInit = true;
             }
         }
@@ -157,13 +158,17 @@ namespace FieldTablet
         public Vector2 WorldToMap(Vector3 world) => W2S(_lastView, world);
         public float PixelsPerMeter => _ppm;
 
-        private Vector2 W2S(Rect view, Vector3 world) =>
-            new Vector2(view.width / 2f + (world.x - _camX) * _ppm, view.height / 2f - (world.z - _camZ) * _ppm);
+        private Vector2 W2S(Rect view, Vector3 world)
+        {
+            var turned = Turn(world.x - _camX, world.z - _camZ, _mapTurn);
+            return new Vector2(view.width / 2f + turned.x * _ppm, view.height / 2f - turned.y * _ppm);
+        }
 
         private Vector3 S2W(Rect view, Vector2 screen, MapData map)
         {
-            float x = _camX + (screen.x - view.width / 2f) / _ppm;
-            float z = _camZ - (screen.y - view.height / 2f) / _ppm;
+            var offset = Unturn((screen.x - view.width / 2f) / _ppm, -(screen.y - view.height / 2f) / _ppm, _mapTurn);
+            float x = _camX + offset.x;
+            float z = _camZ + offset.y;
             float y = map != null ? map.HeightAt(map.WorldToUv(new Vector3(x, 0f, z))) : _me.Position.y;
             return new Vector3(x, y, z);
         }
@@ -181,8 +186,11 @@ namespace FieldTablet
             _camZ += before.z - after.z;
         }
 
-        private static float MinZoom(Rect view, MapData map) =>
-            Mathf.Min(view.width / map.SizeX, view.height / map.SizeZ) * 0.6f;
+        private float MinZoom(Rect view, MapData map)
+        {
+            var size = TurnedSize(map.SizeX, map.SizeZ);
+            return Mathf.Min(view.width / size.x, view.height / size.y) * 0.6f;
+        }
 
         // ---------- pins ----------
 
@@ -461,42 +469,23 @@ namespace FieldTablet
             }
         }
 
-        private void DrawMapTexture(Rect view, MapData map)
-        {
-            // Draw only the part of the map texture that is in view.
-            float minX = Mathf.Max(_camX - view.width / 2f / _ppm, map.MinX);
-            float maxX = Mathf.Min(_camX + view.width / 2f / _ppm, map.MinX + map.SizeX);
-            float minZ = Mathf.Max(_camZ - view.height / 2f / _ppm, map.MinZ);
-            float maxZ = Mathf.Min(_camZ + view.height / 2f / _ppm, map.MinZ + map.SizeZ);
-            if (maxX <= minX || maxZ <= minZ) return;
-
-            var topLeft = W2S(view, new Vector3(minX, 0f, maxZ));
-            var bottomRight = W2S(view, new Vector3(maxX, 0f, minZ));
-            var screen = Rect.MinMaxRect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
-            var uv = Rect.MinMaxRect(
-                (minX - map.MinX) / map.SizeX, (minZ - map.MinZ) / map.SizeZ,
-                (maxX - map.MinX) / map.SizeX, (maxZ - map.MinZ) / map.SizeZ);
-            GUI.DrawTextureWithTexCoords(screen, map.Texture, uv);
-        }
+        private void DrawMapTexture(Rect view, MapData map) =>
+            DrawWorldImage(view, map.Texture, map.TextureTurn, map.MinX, map.MinZ, map.SizeX, map.SizeZ);
 
         private void DrawGrid(Rect view, MapData map)
         {
             bool close = _ppm > 3f;
             float step = close ? 50f : 100f;
-            float top = Mathf.Max(0f, W2S(view, new Vector3(0f, 0f, map.MinZ + map.SizeZ)).y);
-            float bottom = Mathf.Min(view.height, W2S(view, new Vector3(0f, 0f, map.MinZ)).y);
-            float left = Mathf.Max(0f, W2S(view, new Vector3(map.MinX, 0f, 0f)).x);
-            float right = Mathf.Min(view.width, W2S(view, new Vector3(map.MinX + map.SizeX, 0f, 0f)).x);
+            float maxX = map.MinX + map.SizeX, maxZ = map.MinZ + map.SizeZ;
 
-            for (float x = Mathf.Ceil(map.MinX / step) * step; x < map.MinX + map.SizeX; x += step)
+            // Lines every 50 or 100 m of world x and z; after the north-up turn either can run up or across.
+            for (float x = Mathf.Ceil(map.MinX / step) * step; x < maxX; x += step)
             {
-                float sx = W2S(view, new Vector3(x, 0f, 0f)).x;
-                if (sx >= 0f && sx <= view.width) Gfx.Rect(new Rect(sx, top, 1f, bottom - top), Gfx.GridLine);
+                GridLine(view, W2S(view, new Vector3(x, 0f, map.MinZ)), W2S(view, new Vector3(x, 0f, maxZ)));
             }
-            for (float z = Mathf.Ceil(map.MinZ / step) * step; z < map.MinZ + map.SizeZ; z += step)
+            for (float z = Mathf.Ceil(map.MinZ / step) * step; z < maxZ; z += step)
             {
-                float sy = W2S(view, new Vector3(0f, 0f, z)).y;
-                if (sy >= 0f && sy <= view.height) Gfx.Rect(new Rect(left, sy, right - left, 1f), Gfx.GridLine);
+                GridLine(view, W2S(view, new Vector3(map.MinX, 0f, z)), W2S(view, new Vector3(maxX, 0f, z)));
             }
 
             // Scale bar and north arrow
@@ -508,6 +497,23 @@ namespace FieldTablet
             Gfx.ShadowLabel(new Rect(origin.x, origin.y - 24f, 120f, 20f), close ? "50 m" : "100 m", Gfx.Small, Gfx.Text);
             Gfx.Icon(Gfx.Arrow, new Vector2(view.width - 28f, 30f), 22f, Gfx.Text);
             Gfx.ShadowLabel(new Rect(view.width - 40f, 42f, 24f, 20f), "N", Gfx.MapLabel, Gfx.Text);
+        }
+
+        /// <summary>One straight grid line (always level or upright on screen), cut to the view.</summary>
+        private static void GridLine(Rect view, Vector2 a, Vector2 b)
+        {
+            if (Mathf.Abs(a.x - b.x) < 0.5f)
+            {
+                if (a.x < 0f || a.x > view.width) return;
+                float top = Mathf.Max(0f, Mathf.Min(a.y, b.y)), bottom = Mathf.Min(view.height, Mathf.Max(a.y, b.y));
+                if (bottom > top) Gfx.Rect(new Rect(a.x, top, 1f, bottom - top), Gfx.GridLine);
+            }
+            else
+            {
+                if (a.y < 0f || a.y > view.height) return;
+                float left = Mathf.Max(0f, Mathf.Min(a.x, b.x)), right = Mathf.Min(view.width, Mathf.Max(a.x, b.x));
+                if (right > left) Gfx.Rect(new Rect(left, a.y, right - left, 1f), Gfx.GridLine);
+            }
         }
 
         /// <summary>Moves a followed mark to its bot; false once the bot is dead or gone (the mark then hides).</summary>
@@ -525,14 +531,14 @@ namespace FieldTablet
                 if (pin.Follow != null && !Following(pin.Follow, ref pin.World)) continue;
                 var point = W2S(view, pin.World);
                 if (!OnScreen(view, point)) continue;
-                float scale = MarkerStyle.Scale(pin.Type);
+                float scale = IconScale(pin.Type);
                 var iconAt = new Vector2(point.x, point.y - pin.IconLift * scale);
                 if (!DrawCustom(pin.Type, null, iconAt, pin.Size * scale, pin.Color))
                 {
                     Gfx.Icon(MarkerStyle.Pick(pin.Type, pin.Icon, 0f), iconAt, pin.Size * scale, pin.Color);
                     if (pin.ItemDot) Gfx.Icon(Gfx.Square, iconAt, pin.Size * scale * 0.4f, Gfx.ItemDot);
                 }
-                if (pin.Label != null && _ppm >= pin.LabelMinZoom)
+                if (pin.Label != null && !_mini && _ppm >= pin.LabelMinZoom)
                 {
                     Gfx.ShadowLabel(new Rect(point.x - 110f, point.y + pin.LabelOffset * scale - 9f, 220f, 18f), pin.Label, Gfx.MapLabel, pin.LabelColor);
                 }
@@ -548,7 +554,7 @@ namespace FieldTablet
 
         private void DrawBots(Rect view)
         {
-            float bodySize = 13f * MarkerStyle.Scale(MarkerType.Body);
+            float bodySize = 13f * IconScale(MarkerType.Body);
             foreach (var body in _bodies)
             {
                 var point = W2S(view, body.Position);
@@ -576,12 +582,12 @@ namespace FieldTablet
                     case BotKind.Faction: type = MarkerType.Faction; icon = Gfx.Hexagon; size = 15f; color = MarkerStyle.FactionColor(bot.Faction); break;
                     default: type = MarkerType.Scav; icon = Gfx.Circle; size = 10f; color = Gfx.ScavColor; break;
                 }
-                size *= MarkerStyle.Scale(type);
+                size *= IconScale(type);
                 var custom = bot.Kind == BotKind.Faction ? MarkerStyle.FactionIcon(bot.Faction) : null;
                 if (!DrawCustom(type, custom, point, size, color)) Gfx.Icon(MarkerStyle.Pick(type, icon, Yaw(player)), point, size, color);
                 if (bot.Name != null)
                 {
-                    Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + size / 2f, 180f, 18f), bot.Name, Gfx.MapLabel, color);
+                    if (!_mini) Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + size / 2f, 180f, 18f), bot.Name, Gfx.MapLabel, color);
                 }
             }
         }
@@ -605,7 +611,7 @@ namespace FieldTablet
 
         private void DrawPlayers(Rect view)
         {
-            float mateSize = 22f * MarkerStyle.Scale(MarkerType.Teammate);
+            float mateSize = 22f * IconScale(MarkerType.Teammate);
             foreach (var mate in _teammates)
             {
                 if (mate == null) continue;
@@ -613,12 +619,12 @@ namespace FieldTablet
                 if (!OnScreen(view, point)) continue;
                 var info = TeammateInfo(mate);
                 if (!DrawCustom(MarkerType.Teammate, null, point, mateSize, info.Color)) Gfx.Icon(MarkerStyle.Pick(MarkerType.Teammate, Gfx.ArrowAt(Yaw(mate)), Yaw(mate)), point, mateSize, info.Color);
-                Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + mateSize / 2f, 180f, 18f), info.Name, Gfx.MapLabel, info.Color);
+                if (!_mini) Gfx.ShadowLabel(new Rect(point.x - 90f, point.y + mateSize / 2f, 180f, 18f), info.Name, Gfx.MapLabel, info.Color);
             }
 
-            float scale = MarkerStyle.Scale(MarkerType.You);
+            float scale = IconScale(MarkerType.You);
             var me = W2S(view, _me.Position);
-            if (Time.time < _pulseUntil)
+            if (!_mini && Time.time < _pulseUntil)
             {
                 // Expanding ring for a couple of seconds after opening, so you find yourself quickly.
                 float t = Time.time * 1.6f % 1f;
@@ -630,14 +636,16 @@ namespace FieldTablet
                 Gfx.Icon(Gfx.Circle, me, 34f * scale, Gfx.WithAlpha(Gfx.MeColor, 0.28f));
                 Gfx.Icon(MarkerStyle.Pick(MarkerType.You, Gfx.ArrowAt(Yaw(_me)), Yaw(_me)), me, 28f * scale, Gfx.MeColor);
             }
-            Gfx.ShadowLabel(new Rect(me.x - 30f, me.y + 16f * scale, 60f, 18f), "YOU", Gfx.MapLabel, Gfx.MeColor);
+            if (!_mini) Gfx.ShadowLabel(new Rect(me.x - 30f, me.y + 16f * scale, 60f, 18f), "YOU", Gfx.MapLabel, Gfx.MeColor);
         }
 
-        private static float Yaw(Player player)
+        /// <summary>Which way a player faces on the north-up map (0 = up, clockwise).</summary>
+        private float Yaw(Player player)
         {
             var look = player.LookDirection;
-            if (look.sqrMagnitude > 0.0001f) return Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
-            return player.Transform != null ? player.Transform.eulerAngles.y : 0f;
+            float world = look.sqrMagnitude > 0.0001f ? Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg
+                : player.Transform != null ? player.Transform.eulerAngles.y : 0f;
+            return world - MapTurnDegrees;
         }
 
         private struct Mate
@@ -675,7 +683,7 @@ namespace FieldTablet
             for (int i = _pins.Count - 1; i >= 0; i--)
             {
                 var pin = _pins[i];
-                float scale = MarkerStyle.Scale(pin.Type);
+                float scale = IconScale(pin.Type);
                 var point = W2S(view, pin.World);
                 point.y -= pin.IconLift * scale;
                 float distance = Vector2.Distance(point, mouse);
@@ -689,7 +697,7 @@ namespace FieldTablet
             {
                 if (player == null) continue;
                 float distance = Vector2.Distance(W2S(view, player.Position), mouse);
-                if (distance <= 12f * Mathf.Max(1f, MarkerStyle.Scale(MarkerType.Teammate)) && distance < best - 0.01f)
+                if (distance <= 12f * Mathf.Max(1f, IconScale(MarkerType.Teammate)) && distance < best - 0.01f)
                 {
                     best = distance;
                     hit = null;
@@ -704,7 +712,7 @@ namespace FieldTablet
         {
             position = default;
             string text = null;
-            float best = 10f * Mathf.Max(1f, MarkerStyle.Scale(MarkerType.Scav));
+            float best = 10f * Mathf.Max(1f, IconScale(MarkerType.Scav));
             foreach (var bot in _bots)
             {
                 if (bot.Player == null) continue;
@@ -803,8 +811,9 @@ namespace FieldTablet
                     if (_dragging)
                     {
                         _follow = false;
-                        _camX -= e.delta.x / _ppm;
-                        _camZ += e.delta.y / _ppm;
+                        var moved = Unturn(-e.delta.x / _ppm, e.delta.y / _ppm, _mapTurn);
+                        _camX += moved.x;
+                        _camZ += moved.y;
                     }
                     e.Use();
                     break;

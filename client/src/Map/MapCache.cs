@@ -30,7 +30,7 @@ namespace FieldTablet
         private static string Key(string location, int resolution) => $"{location}_{resolution}_v{FormatVersion}";
 
         /// <summary>Loads a saved map; calls <paramref name="done"/> with null when there is none or it can't be read.</summary>
-        public static IEnumerator Load(string location, int resolution, Action<MapData> done)
+        public static IEnumerator Load(string location, int resolution, int textureTurn, Action<MapData> done)
         {
             if (!Settings.CacheMaps.Value)
             {
@@ -83,9 +83,17 @@ namespace FieldTablet
             MapData map = null;
             try
             {
+                bool turn = (textureTurn & 1) == 1;
                 var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                if (texture.LoadImage(png, true))
+                if (texture.LoadImage(png, !turn))
                 {
+                    if (turn)
+                    {
+                        // Factory and Labs: the saved picture follows the world axes; turn it north-up once here.
+                        var turned = MapShader.Upload(texture.width, texture.height, texture.GetPixels32(), textureTurn);
+                        UnityEngine.Object.Destroy(texture);
+                        texture = turned;
+                    }
                     texture.wrapMode = TextureWrapMode.Clamp;
                     texture.filterMode = FilterMode.Bilinear;
                     map = new MapData
@@ -98,6 +106,7 @@ namespace FieldTablet
                         Width = bounds.width,
                         Height = bounds.height,
                         Heights = heights,
+                        TextureTurn = turn ? textureTurn : 0,
                         Ready = true,
                         Progress = 1f,
                     };

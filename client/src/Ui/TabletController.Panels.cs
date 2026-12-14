@@ -158,6 +158,7 @@ namespace FieldTablet
             if (ToolbarButton(ref x, bar, "+", false, 34f)) Zoom(view, middle, 1.4f);
             x += 14f;
             if (ToolbarButton(ref x, bar, "Guide", _showGuide, 70f)) _showGuide = !_showGuide;
+            if (MinimapOn && ToolbarButton(ref x, bar, "Minimap", false, 84f)) OpenMinimapEditor();
 
             GUI.Label(new Rect(x + 6f, bar.y, Mathf.Max(0f, bar.xMax - x - 6f), bar.height), ToolHint(), Gfx.Small);
         }

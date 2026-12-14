@@ -5,6 +5,7 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 
 ![Field Tablet map on Woods](docs/map-overview.png)
 
+- **North is up**: the map is turned so north is at the top on every map (same layout as the usual community maps).
 - **Map** drawn from the level itself the first time you play a map (a few seconds, shown as a progress bar),
   then saved, so later raids open it instantly. Labs and Factory also get a per-floor view.
 - **Tasks**: your started tasks for this map, with pins where objectives and quest items are. Works with
@@ -24,6 +25,9 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
   someone. If there's an enemy there the mark sticks to them and moves with them until they die, otherwise it marks
   the spot. Marks go away on their own after 90 seconds (change it in F12). Team marks show up for your mates the next
   time they open their tablet.
+- **Minimap** (**off by default**): turn on *Show minimap* in F12 under *7. Minimap* for a small north-up map on
+  screen while the tablet is closed. To move or resize it, open the tablet and click *Minimap* on the toolbar, then
+  drag it, drag its corner, or scroll over it to zoom.
 - **Hold to peek**: hold the open key to look at the map while you keep moving, let go to close it. A quick tap
   opens it as usual.
 - **Make it yours** in F12: a size and an icon for every marker type, colours for bots from other mods (RUAF, UNTAR
@@ -98,6 +102,10 @@ server/src/
 ```
 
 ## Changes
+
+**1.4.0**: north is now at the top of the map (it was upside down on most maps, and sideways on Factory and Labs).
+New minimap, off by default (F12 > *7. Minimap*), that you can move and resize from the tablet's toolbar.
+Your saved maps are kept.
 
 **1.3.0**: mark enemies, for yourself or your team (off by default, F12 > *2. Markers*). The mark follows whoever
 you marked until they die and goes away by itself after a while. The server part changed too, so update both parts.

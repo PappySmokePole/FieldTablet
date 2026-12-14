@@ -67,7 +67,7 @@ namespace FieldTablet
 
             bool botsOff = !Settings.ShowBosses.Value && !Settings.ShowBots.Value && !Settings.ShowBodies.Value;
             float height = 14f + 24f + _guideMap.Length * GuideRow + 10f + 24f + _guideBots.Length * GuideRow + (botsOff ? 40f : 0f)
-                           + 10f + 70f + 34f + 8f + 10f + 70f;
+                           + 10f + 70f + 34f + 8f + 10f + 70f + 10f + 70f;
             var box = _guideRect = new Rect(10f, 10f, 250f, Mathf.Min(height, view.height - ToolbarHeight - 16f));
             GUI.Box(box, GUIContent.none, Gfx.Box);
 
@@ -95,6 +95,14 @@ namespace FieldTablet
                 else how += " Keys (aim at them):" + (you != null ? " " + you + " = you" : "") + (team != null ? " " + team + " = team" : "");
             }
             GUI.Label(new Rect(box.x + 12f, y + 22f, box.width - 24f, 48f), how, Gfx.Wrap);
+            y += 70f;
+
+            // The minimap is off by default too.
+            y += 10f;
+            GUI.Label(new Rect(box.x + 12f, y, box.width - 24f, 22f), "Minimap", Gfx.Small);
+            GUI.Label(new Rect(box.x + 12f, y + 22f, box.width - 24f, 48f), MinimapOn
+                ? "On. Click Minimap on the toolbar to move or resize it."
+                : "Off. Turn on 'Show minimap' in F12 (7. Minimap) for a small map on screen.", Gfx.Wrap);
             y += 70f;
 
             // Make the custom icons something players can find without reading the code.

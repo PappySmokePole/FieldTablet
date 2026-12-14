@@ -29,8 +29,13 @@ namespace FieldTablet
                 GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1f));
                 GUI.depth = -50;
 
-                if (_open) DrawTablet();
-                else if (repaint && Settings.ShowWorldMarkers.Value) DrawWorldMarkers();
+                if (_open && _minimapEdit) DrawMinimapEditor();
+                else if (_open) DrawTablet();
+                else if (repaint)
+                {
+                    if (Settings.ShowWorldMarkers.Value) DrawWorldMarkers();
+                    if (MinimapOn) DrawMinimap(MinimapRect());
+                }
                 if (repaint) DrawToasts();
             }
             catch (ExitGUIException)

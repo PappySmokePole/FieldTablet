@@ -6,6 +6,9 @@ namespace FieldTablet
     internal sealed class MapData
     {
         public Texture2D Texture;
+
+        /// <summary>Quarter turns baked into <see cref="Texture"/> (north-up on Factory and Labs); 0 = pixels follow world x/z.</summary>
+        public int TextureTurn;
         public float MinX, MinZ, SizeX, SizeZ;
         public int Width, Height;
         public float[] Heights;
