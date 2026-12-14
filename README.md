@@ -19,6 +19,11 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 - **Bosses and bots** (scavs, PMC bots, raiders, cultists, Goons), each with its own icon. These are **off by
   default**. Turn on *Show bosses* and *Show other bots* in F12 under *3. Map* if you want them.
   Hover any icon to see who it is, and hit *Guide* on the toolbar for what every icon means.
+- **Mark enemies** (**off by default**): turn on *Mark enemies* in F12 under *2. Markers*. Then right-click the map
+  and pick *Mark enemy (only you)* or *Mark enemy for team*, or set a key for each and press it while aiming at
+  someone. If there's an enemy there the mark sticks to them and moves with them until they die, otherwise it marks
+  the spot. Marks go away on their own after 90 seconds (change it in F12). Team marks show up for your mates the next
+  time they open their tablet.
 - **Hold to peek**: hold the open key to look at the map while you keep moving, let go to close it. A quick tap
   opens it as usual.
 - **Make it yours** in F12: a size and an icon for every marker type, colours for bots from other mods (RUAF, UNTAR
@@ -48,7 +53,7 @@ runs the SPT server. A Fika headless client does not need it.
 | `M` | open / close the tablet (change it in F12 under *1. General*) |
 | Drag, scroll wheel | move and zoom the map |
 | Click a pin | details, and a button to put a waypoint on it |
-| Right-click or double-click the map | menu: set waypoint, set team waypoint, named team marker |
+| Right-click or double-click the map | menu: set waypoint, set team waypoint, named team marker, mark enemy (if on in F12) |
 | Right-click your own waypoint or marker | remove it |
 | Toolbar | *Waypoint* and *Team marker* tools, *Center on me*, *Follow*, zoom, *Guide*, and *Surface / This floor* on indoor maps |
 | `Esc` | close the menu, popup or tablet |
@@ -93,6 +98,9 @@ server/src/
 ```
 
 ## Changes
+
+**1.3.0**: mark enemies, for yourself or your team (off by default, F12 > *2. Markers*). The mark follows whoever
+you marked until they die and goes away by itself after a while. The server part changed too, so update both parts.
 
 **1.2.0**: hold the open key to peek at the map while moving. Task names show under task markers (F12 to turn off).
 Bots from other mods (RUAF, UNTAR, ISB...) show under their own name with a colour you can set in F12. Every marker
