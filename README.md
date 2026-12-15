@@ -103,7 +103,7 @@ server/src/
 
 ## Changes
 
-**1.4.1**: bosses and bots show their English names (Reshala, Glukhar, Shturman...). Want the game's Russian
+**1.4.1**: bosses and bots show their English names (Reshala, Glukhar, Shturman...), and Kaban's snipers are labelled as such next to their name. Want the game's Russian
 names back? Turn on *Russian boss names* in F12 under *3. Map*.
 
 **1.4.0**: north is now at the top of the map (it was upside down on most maps, and sideways on Factory and Labs).

@@ -35,6 +35,7 @@ namespace FieldTablet
             public string Nickname;
             public bool Leader;
             public string Faction;
+            public string Role;     // shown next to the name when the name alone doesn't say what the bot is
         }
 
         // Who a player is never changes, so it is worked out once per profile.
@@ -57,7 +58,7 @@ namespace FieldTablet
                 {
                     Player = p,
                     Kind = known.Kind,
-                    Name = known.Kind == BotKind.Boss || known.Leader ? BotNames.Show(known.Nickname) : null,
+                    Name = known.Kind == BotKind.Boss || known.Leader ? Label(known) : null,
                     Tooltip = known.Type + ": " + BotNames.Show(known.Nickname),
                     Faction = known.Faction,
                 });
@@ -82,6 +83,9 @@ namespace FieldTablet
                 into.Add(new BodyInfo { Position = position, Tooltip = "Body: " + who });
             }
         }
+
+        private static string Label(Known known) =>
+            known.Role == null ? BotNames.Show(known.Nickname) : BotNames.Show(known.Nickname) + " (" + known.Role + ")";
 
         private static bool IsHuman(Player p, HashSet<Player> humans) =>
             humans != null && humans.Count > 0 ? humans.Contains(p) : !p.IsAI;
@@ -111,6 +115,13 @@ namespace FieldTablet
                     known.Kind = BotKind.Goon;
                     known.Type = "Goons";
                     known.Leader = Is(role, "bossKnight");
+                }
+                else if (Is(role, "bossBoarSniper"))
+                {
+                    // Kaban's snipers get random nicknames, so say what they are next to the name.
+                    known.Kind = BotKind.Boss;
+                    known.Type = "Kaban's sniper";
+                    known.Role = "Kaban's sniper";
                 }
                 else if (Is(role, "sectantPriest") || Is(role, "sectantPredvestnik"))
                 {
