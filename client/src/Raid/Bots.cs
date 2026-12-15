@@ -57,8 +57,8 @@ namespace FieldTablet
                 {
                     Player = p,
                     Kind = known.Kind,
-                    Name = known.Kind == BotKind.Boss || known.Leader ? known.Nickname : null,
-                    Tooltip = known.Type + ": " + known.Nickname,
+                    Name = known.Kind == BotKind.Boss || known.Leader ? BotNames.Show(known.Nickname) : null,
+                    Tooltip = known.Type + ": " + BotNames.Show(known.Nickname),
                     Faction = known.Faction,
                 });
             }
@@ -77,7 +77,7 @@ namespace FieldTablet
                 else
                 {
                     var known = Identify(p);
-                    who = known.Nickname + " (" + known.Type + ")";
+                    who = BotNames.Show(known.Nickname) + " (" + known.Type + ")";
                 }
                 into.Add(new BodyInfo { Position = position, Tooltip = "Body: " + who });
             }

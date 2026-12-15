@@ -26,6 +26,7 @@ namespace FieldTablet
         internal static ConfigEntry<bool> CacheMaps;
         internal static ConfigEntry<bool> ShowTaskNames;
         internal static ConfigEntry<bool> ShowInteriors;
+        internal static ConfigEntry<bool> RussianBossNames;
         internal static ConfigEntry<bool> MarkEnemies;
         internal static ConfigEntry<float> EnemyMarkSeconds;
         internal static ConfigEntry<KeyboardShortcut> MarkEnemyKey;
@@ -81,6 +82,8 @@ namespace FieldTablet
             ShowInteriors = cfg.Bind(map, "Show building interiors", true,
                 "When you open the tablet under a roof, shows the walls of the buildings around you at your floor's height, " +
                 "like an evacuation plan. Worked out the first time you're in each spot, then saved.");
+            RussianBossNames = cfg.Bind(map, "Russian boss names", false,
+                "Off: bosses and bots show their English names (Reshala, Glukhar, Shturman...). On: the game's own Russian names (Решала, Глухарь, Штурман...).");
             MapResolution = cfg.Bind(map, "Map detail (pixels)", 2048, new ConfigDescription(
                 "Pixels on the long side of the generated map. 2048 is about 1 m per pixel on the big maps. Higher is sharper " +
                 "but takes longer to draw the first time on each map (then it is saved).",
