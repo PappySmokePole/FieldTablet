@@ -25,9 +25,9 @@ namespace FieldTablet
             { "Партизан", "Partisan" },
             { "Жрец", "Cultist Priest" },
             { "Сектант", "Cultist" },
-            { "Предвестник", "Harbinger" },
-            { "Призрак", "Ghost" },
-            { "Они", "Oni" },
+            { "Предвестник", "sectantPredvestnik" },
+            { "Призрак", "sectantPrizrak" },
+            { "Они", "sectantOni" },
         };
 
         /// <summary>The name to show for a bot: English by default, the game's own name if the player asked for that.</summary>
