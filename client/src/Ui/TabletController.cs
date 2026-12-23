@@ -101,6 +101,7 @@ namespace FieldTablet
             try
             {
                 Tick();
+                UpdateHud();
             }
             catch (Exception ex)
             {
@@ -185,7 +186,7 @@ namespace FieldTablet
         private bool NeedsGui()
         {
             if (_world == null || !_raidReady || _me == null) return false;
-            if (_open || _toasts.Count > 0 || MinimapOn || CompassOn) return true;
+            if (_open || _toasts.Count > 0) return true; // compass and minimap are kept UI, see UpdateHud
             return Settings.ShowWorldMarkers.Value && _worldMarks.Count > 0;
         }
 
@@ -413,6 +414,7 @@ namespace FieldTablet
         private void EndRaid()
         {
             if (_world == null && !_raidReady) return;
+            HideHud();
             if (_open) SetOpen(false);
             InputBlockPatch.Active = false;
             _unblockInputFrame = -1;

@@ -32,16 +32,20 @@ namespace FieldTablet
             return new Rect(x, y, size, size);
         }
 
-        /// <summary>Draws the minimap. Only called on repaint, while the tablet is closed or being used to move it.</summary>
+        /// <summary>
+        /// Draws the minimap: into its kept layer while the tablet is closed (see <see cref="UpdateHud"/>), or with
+        /// the immediate GUI while the tablet is used to move it.
+        /// </summary>
         private void DrawMinimap(Rect frame)
         {
             var map = ActiveMap;
             if (map == null || !map.Ready || map.Texture == null) return;
 
+            bool kept = Gfx.Sink != null;
             float camX = _camX, camZ = _camZ, ppm = _ppm;
-            var oldColor = GUI.color;
             _mini = true;
-            GUI.BeginGroup(frame);
+            if (kept) _miniLayer.Origin = frame.position;
+            else GUI.BeginGroup(frame);
             try
             {
                 var view = new Rect(0f, 0f, frame.width, frame.height);
@@ -50,10 +54,10 @@ namespace FieldTablet
                 _ppm = frame.width / Mathf.Max(30f, Settings.MinimapRange.Value);
 
                 float alpha = Mathf.Clamp(Settings.MinimapOpacity.Value, 0.2f, 1f);
-                GUI.color = new Color(1f, 1f, 1f, alpha);
                 Gfx.Rect(view, Gfx.WithAlpha(Gfx.MapBackground, alpha));
+                _mapTint = new Color(1f, 1f, 1f, alpha);
                 DrawMapTexture(view, map);
-                GUI.color = oldColor;
+                _mapTint = Color.white;
 
                 DrawPins(view);
                 if (_bots.Count > 0 || _bodies.Count > 0) DrawBots(view);
@@ -62,8 +66,9 @@ namespace FieldTablet
             }
             finally
             {
-                GUI.EndGroup();
-                GUI.color = oldColor;
+                if (kept) _miniLayer.Origin = Vector2.zero;
+                else GUI.EndGroup();
+                _mapTint = Color.white;
                 _mini = false;
                 _camX = camX;
                 _camZ = camZ;

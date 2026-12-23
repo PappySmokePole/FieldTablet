@@ -23,6 +23,15 @@ namespace FieldTablet
 
         private static bool CompassOn => Settings.ShowCompass.Value;
 
+        /// <summary>Which way the camera looks on the north-up map, or NaN without a camera.</summary>
+        private float CameraHeading()
+        {
+            var camera = WorldCamera();
+            if (camera == null) return float.NaN;
+            var forward = camera.transform.forward;
+            return Bearing(forward.x, forward.z);
+        }
+
         private static string[] BuildDegreeLabels()
         {
             var labels = new string[360];
@@ -51,14 +60,9 @@ namespace FieldTablet
             return t * t * (3f - 2f * t);
         }
 
-        private void DrawCompass()
+        private void DrawCompass(float heading)
         {
-            var camera = WorldCamera();
-            if (camera == null) return;
             EnsureCompassLook();
-
-            var forward = camera.transform.forward;
-            float heading = Bearing(forward.x, forward.z);
 
             float width = Mathf.Clamp(Settings.CompassWidth.Value, 300f, Mathf.Min(1100f, VirtualWidth - 40f));
             var strip = new Rect((VirtualWidth - width) / 2f, CompassTop, width, CompassHeight);
@@ -66,12 +70,10 @@ namespace FieldTablet
             float pxPerDegree = width / 2f / CompassHalfView;
 
             // Backing: dark glass that fades out at both ends, thin bright edges top and bottom.
-            var old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, Settings.CompassOpacity.Value);
-            GUI.DrawTexture(strip, _compassBack);
-            GUI.DrawTexture(new Rect(strip.x, strip.y, width, 1f), _compassLine);
-            GUI.DrawTexture(new Rect(strip.x, strip.yMax - 1f, width, 1f), _compassLine);
-            GUI.color = old;
+            var tint = new Color(1f, 1f, 1f, Settings.CompassOpacity.Value);
+            Gfx.Image(strip, _compassBack, tint);
+            Gfx.Image(new Rect(strip.x, strip.y, width, 1f), _compassLine, tint);
+            Gfx.Image(new Rect(strip.x, strip.yMax - 1f, width, 1f), _compassLine, tint);
 
             // Ticks every 5 degrees, longer every 15; letters every 45, numbers between them.
             float startDeg = MathF.Floor((heading - CompassHalfView) / 5f) * 5f;

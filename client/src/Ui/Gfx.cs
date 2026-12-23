@@ -48,6 +48,28 @@ namespace FieldTablet
 
         public static Color WithAlpha(Color c, float alpha) => new Color(c.r, c.g, c.b, alpha);
 
+        /// <summary>Null: draw with the immediate GUI. Set while the compass or minimap rebuild their kept layer.</summary>
+        public static IDrawSink Sink;
+
+        private static readonly Rect FullUv = new Rect(0f, 0f, 1f, 1f);
+
+        /// <summary>A whole texture in a rectangle, tinted.</summary>
+        public static void Image(Rect r, Texture texture, Color c) => ImageUv(r, texture, FullUv, c);
+
+        /// <summary>Part of a texture (texture coordinates <paramref name="uv"/>) in a rectangle, tinted.</summary>
+        public static void ImageUv(Rect r, Texture texture, Rect uv, Color c)
+        {
+            if (Sink != null)
+            {
+                Sink.Image(r, texture, uv, c);
+                return;
+            }
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTextureWithTexCoords(r, texture, uv);
+            GUI.color = old;
+        }
+
         private const float ArrowStep = 5f;
         private static readonly Texture2D[] _arrows = new Texture2D[72];
 
@@ -65,6 +87,11 @@ namespace FieldTablet
 
         public static void Rect(Rect r, Color c)
         {
+            if (Sink != null)
+            {
+                Sink.Image(r, White, FullUv, c);
+                return;
+            }
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, White);
@@ -83,6 +110,12 @@ namespace FieldTablet
         /// <summary>Icon centred on a point, with a soft dark outline so it reads on any map colour.</summary>
         public static void Icon(Texture2D texture, Vector2 center, float size, Color c)
         {
+            if (Sink != null)
+            {
+                Sink.Image(new Rect(center.x - size / 2f - 1.5f, center.y - size / 2f - 1.5f, size + 3f, size + 3f), texture, FullUv, new Color(0f, 0f, 0f, 0.75f * c.a));
+                Sink.Image(new Rect(center.x - size / 2f, center.y - size / 2f, size, size), texture, FullUv, c);
+                return;
+            }
             var old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.75f * c.a);
             GUI.DrawTexture(new Rect(center.x - size / 2f - 1.5f, center.y - size / 2f - 1.5f, size + 3f, size + 3f), texture);
@@ -103,6 +136,11 @@ namespace FieldTablet
 
         public static void ShadowLabel(Rect r, string text, GUIStyle style, Color c)
         {
+            if (Sink != null)
+            {
+                Sink.Text(r, text, style, c);
+                return;
+            }
             var old = style.normal.textColor;
             style.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
             GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, style);
@@ -118,14 +156,11 @@ namespace FieldTablet
             float length = delta.magnitude;
             if (length < 1f) return;
             int dots = Mathf.Min(200, Mathf.CeilToInt(length / 10f));
-            var old = GUI.color;
-            GUI.color = c;
             for (int i = 0; i <= dots; i++)
             {
                 var p = a + delta * ((float)i / dots);
-                GUI.DrawTexture(new Rect(p.x - size / 2f, p.y - size / 2f, size, size), Circle);
+                Image(new Rect(p.x - size / 2f, p.y - size / 2f, size, size), Circle, c);
             }
-            GUI.color = old;
         }
 
         // ---------- generated textures ----------
