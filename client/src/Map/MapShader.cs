@@ -3,27 +3,45 @@ using UnityEngine;
 
 namespace FieldTablet
 {
+    /// <summary>A colour in plain C#: Unity's own Color operators can't be used on a worker thread in the 5.0 game.</summary>
+    internal readonly struct Rgb
+    {
+        public readonly float R, G, B;
+
+        public Rgb(float r, float g, float b) { R = r; G = g; B = b; }
+
+        public static Rgb operator *(Rgb c, float k) => new Rgb(c.R * k, c.G * k, c.B * k);
+
+        public static Rgb Lerp(Rgb a, Rgb b, float t) => new Rgb(Mathf.Lerp(a.R, b.R, t), Mathf.Lerp(a.G, b.G, t), Mathf.Lerp(a.B, b.B, t));
+
+        public static implicit operator Rgb(Color32 c) => new Rgb(c.r / 255f, c.g / 255f, c.b / 255f);
+
+        public static implicit operator Color32(Rgb c) => new Color32 { r = ToByte(c.R), g = ToByte(c.G), b = ToByte(c.B), a = 255 };
+
+        private static byte ToByte(float v) => (byte)(Mathf.Clamp01(v) * 255f + 0.5f);
+    }
+
     /// <summary>Turns heights + surface classes into map colours: hill shading, contour lines, building outlines, tree canopies.</summary>
     internal static class MapShader
     {
         public static readonly Vector3 LightDirection = new Vector3(-0.45f, 0.75f, 0.5f).normalized;
 
-        private static readonly Color Background = new Color(0.055f, 0.075f, 0.075f, 1f);
-        private static readonly Color Canopy = new Color(0.18f, 0.33f, 0.19f);
-        private static readonly Color Ink = new Color(0.08f, 0.09f, 0.09f);
+        private static readonly Rgb Background = new Rgb(0.055f, 0.075f, 0.075f);
+        private static readonly Rgb Canopy = new Rgb(0.18f, 0.33f, 0.19f);
+        private static readonly Rgb Ink = new Rgb(0.08f, 0.09f, 0.09f);
 
         // Indexed by Surface class.
-        private static readonly Color[] Palette =
+        private static readonly Rgb[] Palette =
         {
-            new Color(0.055f, 0.075f, 0.075f), // None
-            new Color(0.42f, 0.52f, 0.34f),    // Grass
-            new Color(0.60f, 0.52f, 0.38f),    // Dirt
-            new Color(0.33f, 0.33f, 0.35f),    // Road
-            new Color(0.62f, 0.62f, 0.60f),    // Paved
-            new Color(0.56f, 0.54f, 0.52f),    // Rock
-            new Color(0.80f, 0.76f, 0.68f),    // Structure
-            new Color(0.22f, 0.42f, 0.58f),    // Water
-            new Color(0.90f, 0.92f, 0.94f),    // Snow
+            new Rgb(0.055f, 0.075f, 0.075f), // None
+            new Rgb(0.42f, 0.52f, 0.34f),    // Grass
+            new Rgb(0.60f, 0.52f, 0.38f),    // Dirt
+            new Rgb(0.33f, 0.33f, 0.35f),    // Road
+            new Rgb(0.62f, 0.62f, 0.60f),    // Paved
+            new Rgb(0.56f, 0.54f, 0.52f),    // Rock
+            new Rgb(0.80f, 0.76f, 0.68f),    // Structure
+            new Rgb(0.22f, 0.42f, 0.58f),    // Water
+            new Rgb(0.90f, 0.92f, 0.94f),    // Snow
         };
 
         /// <summary>Runs on a worker thread: only plain arrays, no Unity objects.</summary>
@@ -74,12 +92,11 @@ namespace FieldTablet
                         surfaceEdge |= other != surface && (!Surface.IsGround(other) || !Surface.IsGround(surface));
                     }
 
-                    if (steepest > edgeStep) color = Color.Lerp(color, Ink, 0.8f);
-                    else if (surfaceEdge && (surface == Surface.Road || surface == Surface.Water || surface == Surface.Paved)) color = Color.Lerp(color, Ink, 0.35f);
+                    if (steepest > edgeStep) color = Rgb.Lerp(color, Ink, 0.8f);
+                    else if (surfaceEdge && (surface == Surface.Road || surface == Surface.Water || surface == Surface.Paved)) color = Rgb.Lerp(color, Ink, 0.35f);
                     else if (Surface.IsGround(surface) && crossesMajor) color *= 0.78f;
                     else if (Surface.IsGround(surface) && crossesMinor) color *= 0.9f;
 
-                    color.a = 1f;
                     pixels[i] = color;
                 }
             }
@@ -121,8 +138,7 @@ namespace FieldTablet
 
                         float cover = Mathf.Clamp01((1f - d) * 3f) * 0.85f;
                         float litSide = 1f + 0.18f * (-dx + dy) / radius;
-                        var blended = Color.Lerp(pixels[i], Canopy * litSide, cover);
-                        blended.a = 1f;
+                        var blended = Rgb.Lerp(pixels[i], Canopy * litSide, cover);
                         pixels[i] = blended;
                     }
                 }

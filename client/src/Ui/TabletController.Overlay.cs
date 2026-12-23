@@ -38,10 +38,6 @@ namespace FieldTablet
                 }
                 if (repaint) DrawToasts();
             }
-            catch (ExitGUIException)
-            {
-                throw;
-            }
             catch (Exception ex)
             {
                 if (Time.frameCount - _lastUiErrorFrame > 600) Plugin.Log.LogError("Field Tablet screen: " + ex);

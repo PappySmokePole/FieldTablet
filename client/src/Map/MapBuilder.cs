@@ -35,6 +35,7 @@ namespace FieldTablet
             float maxDistance = map.Ceiling.HasValue ? 80f : topY + 400f;
             float stepX = map.SizeX / w, stepZ = map.SizeZ / h;
             var sun = MapShader.LightDirection;
+            var down = Vector3.down;
             var probe = new SurfaceProbe { CollectCanopies = !map.Ceiling.HasValue };
             var watch = new Stopwatch();
 
@@ -48,24 +49,24 @@ namespace FieldTablet
                     int end = Mathf.Min(total, i + RaysPerCheck);
                     for (; i < end; i++)
                     {
-                        var origin = new Vector3(map.MinX + (i % w + 0.5f) * stepX, startY, map.MinZ + (i / w + 0.5f) * stepZ);
-                        if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, maxDistance, mask, QueryTriggerInteraction.Ignore))
+                        var origin = new Vector3 { x = map.MinX + (i % w + 0.5f) * stepX, y = startY, z = map.MinZ + (i / w + 0.5f) * stepZ };
+                        if (!Physics.Raycast(origin, down, out RaycastHit hit, maxDistance, mask, QueryTriggerInteraction.Ignore))
                         {
                             heights[i] = float.NaN;
                             continue;
                         }
 
-                        heights[i] = hit.point.y;
-                        light[i] = (byte)(Mathf.Clamp01(Vector3.Dot(hit.normal, sun)) * 255f);
+                        heights[i] = hit.m_Point.y; // fields, not properties: this runs millions of times
+                        light[i] = (byte)(Mathf.Clamp01(hit.m_Normal.x * sun.x + hit.m_Normal.y * sun.y + hit.m_Normal.z * sun.z) * 255f);
                         byte surface = probe.Classify(hit);
 
                         // Water volumes are triggers above the river bed: show the water, not the bottom.
                         if (waterMask != 0 && IsWaterCandidate(surface)
-                            && Physics.Raycast(origin, Vector3.down, out RaycastHit water, hit.distance + 0.05f, waterMask, QueryTriggerInteraction.Collide)
-                            && water.point.y > hit.point.y + 0.15f)
+                            && Physics.Raycast(origin, down, out RaycastHit water, hit.m_Distance + 0.05f, waterMask, QueryTriggerInteraction.Collide)
+                            && water.m_Point.y > hit.m_Point.y + 0.15f)
                         {
                             surface = Surface.Water;
-                            heights[i] = water.point.y;
+                            heights[i] = water.m_Point.y;
                             light[i] = 200;
                         }
                         surfaces[i] = surface;

@@ -28,7 +28,8 @@ namespace FieldTablet
                 // Loose loot and containers are spread over the whole playable area.
                 foreach (var loot in world.LootList)
                 {
-                    if (loot is Component component && component != null) Add(component.transform.position);
+                    var component = loot?.TryCast<Component>();
+                    if (component != null) Add(component.transform.position);
                 }
                 var exfils = world.ExfiltrationController;
                 if (exfils?.ExfiltrationPoints != null)

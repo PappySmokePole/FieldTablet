@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Reflection;
 using EFT.Airdrop;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace FieldTablet
@@ -71,15 +73,19 @@ namespace FieldTablet
     }
 
     /// <summary>Every crate passes through one of these when it's taken from the pool or placed at raid load.</summary>
-    [HarmonyPatch]
-    internal static class AirdropHooks
+    internal sealed class AirdropSyncHook : ModulePatch
     {
-        [HarmonyPatch(typeof(ClientAirDrop), nameof(ClientAirDrop.SetSyncObject))]
-        [HarmonyPostfix]
-        private static void AfterSetSyncObject(ClientAirDrop __instance) => Airdrops.Track(__instance);
+        protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ClientAirDrop), nameof(ClientAirDrop.SetSyncObject));
 
-        [HarmonyPatch(typeof(ClientAirDrop), nameof(ClientAirDrop.InitStaticObject))]
-        [HarmonyPostfix]
-        private static void AfterInitStatic(ClientAirDrop __instance) => Airdrops.Track(__instance);
+        [PatchPostfix]
+        private static void Postfix(ClientAirDrop __instance) => Airdrops.Track(__instance);
+    }
+
+    internal sealed class AirdropStaticHook : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ClientAirDrop), nameof(ClientAirDrop.InitStaticObject));
+
+        [PatchPostfix]
+        private static void Postfix(ClientAirDrop __instance) => Airdrops.Track(__instance);
     }
 }

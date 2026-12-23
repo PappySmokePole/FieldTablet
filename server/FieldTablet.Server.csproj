@@ -3,18 +3,19 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>PappySmokePole.FieldTablet.Server</AssemblyName>
+    <AssemblyName>Pappy.FieldTablet.Server</AssemblyName>
     <RootNamespace>FieldTablet.Server</RootNamespace>
-    <Version>1.4.1</Version>
+    <Version>3.1.0</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDependencyFile>false</GenerateDependencyFile>
-    <!-- Folder with the SPT server DLLs (the one with SPT.Server.exe). Override with -p:SptServerDir=... -->
-    <SptServerDir Condition="'$(SptServerDir)' == ''">../refs/server</SptServerDir>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="SPTarkov.Server.Core"><HintPath>$(SptServerDir)/SPTarkov.Server.Core.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="SPTarkov.DI"><HintPath>$(SptServerDir)/SPTarkov.DI.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="SPTarkov.Common"><HintPath>$(SptServerDir)/SPTarkov.Common.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="SemanticVersioning"><HintPath>$(SptServerDir)/SemanticVersioning.dll</HintPath><Private>false</Private></Reference>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup><Compile Remove="out/**;bin/**;obj/**" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SPTushonka.Common" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>

@@ -1,14 +1,16 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
-using SPT.Common.Http;
+using System.Text.Json;
+using SPTushonka.Common.Http;
 
 namespace FieldTablet
 {
     /// <summary>Calls to the server half of the mod. Requests run off the game thread; poll <see cref="Request{T}.IsDone"/>.</summary>
     internal static class ServerApi
     {
+        private static readonly JsonSerializerOptions Json = new JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true };
+
         public static Request<QuestListResponse> Quests(string location) =>
             new Request<QuestListResponse>("/fieldtablet/quests", new QuestRequest { location = location });
 
@@ -27,7 +29,7 @@ namespace FieldTablet
                 {
                     try
                     {
-                        string json = JsonConvert.SerializeObject(body);
+                        string json = JsonSerializer.Serialize(body, body.GetType(), Json);
                         string text = await RequestHandler.PostJsonAsync(path, json).ConfigureAwait(false);
                         if (string.IsNullOrEmpty(text))
                         {
@@ -35,7 +37,7 @@ namespace FieldTablet
                         }
                         else
                         {
-                            _result = JsonConvert.DeserializeObject<T>(text);
+                            _result = JsonSerializer.Deserialize<T>(text, Json);
                             if (_result == null) _error = "unreadable answer";
                         }
                     }

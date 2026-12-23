@@ -48,9 +48,9 @@ namespace FieldTablet
         private const byte Empty = 0, FloorFill = 1, WallLine = 2;
         private const byte FlagRoof = 1, FlagNear = 2, FlagSolid = 4;
 
-        private static readonly Color32 FloorColor = new Color32(232, 228, 216, 232);
-        private static readonly Color32 WallColor = new Color32(30, 32, 36, 255);
-        private static readonly Color32 Clear = new Color32(30, 32, 36, 0); // wall colour so filtered edges darken, not whiten
+        private static readonly Color32 FloorColor = new Color32 { r = 232, g = 228, b = 216, a = 232 };
+        private static readonly Color32 WallColor = new Color32 { r = 30, g = 32, b = 36, a = 255 };
+        private static readonly Color32 Clear = new Color32 { r = 30, g = 32, b = 36, a = 0 }; // wall colour so filtered edges darken, not whiten
 
         private static string Folder(string location) => Path.Combine(BepInEx.Paths.CachePath, "FieldTablet", "interiors", location);
 
@@ -301,7 +301,7 @@ namespace FieldTablet
             {
                 Physics.queriesHitBackfaces = backfaces;
             }
-            if (!hitSomething || hit.collider == null || hit.collider is TerrainCollider) return false;
+            if (!hitSomething || hit.collider == null || hit.collider.TryCast<TerrainCollider>() != null) return false;
             return !Surface.IsVegetation(SurfaceProbe.NameChain(hit.collider));
         }
 

@@ -16,6 +16,17 @@ namespace FieldTablet
         public string Faction;  // bot type added by another mod (RUAF, UNTAR...), for its colour and icon
     }
 
+    /// <summary>Compares the game objects themselves: on 5.0 the same player can come back in a new C# wrapper.</summary>
+    internal sealed class SamePlayer : IEqualityComparer<Player>
+    {
+        public static readonly SamePlayer Instance = new SamePlayer();
+
+        public bool Equals(Player a, Player b) =>
+            ReferenceEquals(a, b) || (!ReferenceEquals(a, null) && !ReferenceEquals(b, null) && a.Pointer == b.Pointer);
+
+        public int GetHashCode(Player p) => ReferenceEquals(p, null) ? 0 : p.Pointer.GetHashCode();
+    }
+
     internal struct BodyInfo
     {
         public Vector3 Position;

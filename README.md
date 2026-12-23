@@ -3,6 +3,16 @@
 An in-raid map for SPT that shows **your extracts**, **where your tasks are** and **where your teammates are**.
 Press one key in raid and a tablet opens with a map of the level. Great if you're new to Tarkov, handy for everyone.
 
+## Which version do I download?
+
+| Your SPT version | Download | Open key |
+|---|---|---|
+| **SPT 5.0.x** | **3.1.0** or newer (3.x) | `J` |
+| SPT 4.1.x | **1.4.1** (the last 1.x release) | `M` |
+
+The 3.x versions only work on SPT 5.0 and the 1.x versions only work on SPT 4.1. They don't mix, so grab the one that
+matches your SPT. Both have the same features. The 5.0 code is on `main`, the 4.1 code is tagged `v1.4.1`.
+
 ![Field Tablet map on Woods](docs/map-overview.png)
 
 - **North is up**: the map is turned so north is at the top on every map (same layout as the usual community maps).
@@ -40,12 +50,14 @@ Works solo and in Fika co-op. Fika is optional.
 
 ## Install
 
-Extract the zip into your SPT folder (the one with `EscapeFromTarkov.exe`). You get:
+Extract the zip into your SPT folder (the one with `EscapeFromTarkov.exe`). For SPT 5.0 (3.x) you get:
 
 ```
-BepInEx/plugins/PappySmokePole-FieldTablet/PappySmokePole.FieldTablet.dll   (game client)
-SPT_Runtime/user/mods/PappySmokePole-FieldTablet/PappySmokePole.FieldTablet.Server.dll (SPT server)
+BepInEx/plugins/Pappy-FieldTablet/Pappy.FieldTablet.dll                (game client)
+SPT_Runtime/user/mods/Pappy-FieldTablet/Pappy.FieldTablet.Server.dll   (SPT server)
 ```
+
+The 4.1 zip (1.4.1) uses `PappySmokePole-FieldTablet` folders instead.
 
 Both parts are needed. In Fika, every player installs the client part; the server part goes on the machine that
 runs the SPT server. A Fika headless client does not need it.
@@ -54,7 +66,7 @@ runs the SPT server. A Fika headless client does not need it.
 
 | | |
 |---|---|
-| `M` | open / close the tablet (change it in F12 under *1. General*) |
+| `J` | open / close the tablet (`M` on the 4.1 version; change it in F12 under *1. General*) |
 | Drag, scroll wheel | move and zoom the map |
 | Click a pin | details, and a button to put a waypoint on it |
 | Right-click or double-click the map | menu: set waypoint, set team waypoint, named team marker, mark enemy (if on in F12) |
@@ -72,20 +84,19 @@ still load on machines without Field Tablet (for example a Fika headless). See t
 
 ## Build
 
-Needs the .NET 10 SDK (the client targets .NET Framework 4.7.2 through reference packages, so it builds on any OS).
+These steps are for the SPT 5.0 version on `main`. For the 4.1 version check out the `v1.4.1` tag and follow the README there.
+
+Needs the .NET 10 SDK. Packages come from nuget.org and the SPT feed (`https://nuget.sp-tushonka.com/v3/index.json`,
+already set in `client/nuget.config`).
 
 ```
-# client: point SptDir at an SPT install that has BepInEx and Fika
-dotnet build client -c Release -p:SptDir="C:/SPT"
+# client: copy Fika.Core.dll (from BepInEx/plugins/Fika of an SPT 5.0 install with Fika 3.0) into refs/ first
+mkdir refs
+dotnet build client -c Release
 
-# server: point SptServerDir at the folder with SPT.Server.exe and its DLLs
-dotnet build server -c Release -p:SptServerDir="C:/SPT/SPT_Runtime"
+# server: only needs the SPTushonka NuGet packages
+dotnet build server -c Release
 ```
-
-Instead of `SptDir`, the client can take `-p:GameRefs=folder` with these DLLs copied into one folder:
-Assembly-CSharp, Comfort, Comfort.Unity, CommonExtensions, Newtonsoft.Json, Sirenix.Serialization,
-UnityEngine (+ CoreModule, IMGUIModule, PhysicsModule, TerrainModule, TerrainPhysicsModule, TextRenderingModule,
-InputLegacyModule, ImageConversionModule), 0Harmony, BepInEx, spt-common, Fika.Core.
 
 ## Code layout
 
@@ -102,6 +113,10 @@ server/src/
 ```
 
 ## Changes
+
+**3.1.0** (SPT 5.0): the whole mod moved to SPT 5.0. Same features as 1.4.1. The open key is now `J`, because the
+game uses `M` for its own map on 5.0. Task pins also read the new 5.0 task places (stash and marker spots, story
+steps, flares). Use 1.4.1 if you're still on SPT 4.1.
 
 **1.4.1**: bosses and bots show their English names (Reshala, Glukhar, Shturman...), and Kaban's snipers are labelled as such next to their name. Want the game's Russian
 names back? Turn on *Russian boss names* in F12 under *3. Map*.
