@@ -1,2 +1,2 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>Pappy.FieldTablet</AssemblyName><Version>3.2.0</Version></PropertyGroup>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>Pappy.FieldTablet</AssemblyName><Version>3.2.1</Version></PropertyGroup>
 <ItemGroup><Compile Include="src/**/*.cs" /><Reference Include="Fika.Core"><HintPath>../refs/Fika.Core.dll</HintPath><Private>false</Private></Reference></ItemGroup></Project>
