@@ -33,6 +33,7 @@ namespace FieldTablet
             public string Label;
             public Color LabelColor;
             public float LabelOffset;   // label centre below (+) or above (-) the point, in pixels
+            public float LabelWidth = -1f; // measured once, for keeping labels apart
             public float LabelMinZoom;  // label only shows at this zoom (pixels per metre) or closer
             public float HitRadius;
             public object Target;       // what a click selects
@@ -250,36 +251,71 @@ namespace FieldTablet
             }
         }
 
+        // Steps of one task this close together share one pin ("locate the cargo" + "hand over the cargo" in one spot).
+        private const float TaskMergeMetres = 25f;
+
+        private sealed class TaskSpot
+        {
+            public Vector3 Position;
+            public ObjectiveInfo First;
+            public readonly List<string> Steps = new List<string>();
+            public bool AllDone = true;
+            public bool HasItem;
+        }
+
         private void AddTaskPins()
         {
             if (!_quests.Loaded) return;
             var doneColor = new Color(Gfx.TaskDone.r, Gfx.TaskDone.g, Gfx.TaskDone.b, 0.7f);
+            var spots = new List<TaskSpot>();
             foreach (var quest in _quests.Quests)
             {
                 bool focused = quest.id == _focusQuest;
+                spots.Clear();
                 foreach (var objective in quest.objectives)
                 {
-                    var color = objective.done ? doneColor : Gfx.TaskColor;
-                    string tooltip = quest.name + "\n" + objective.text;
                     foreach (var position in objective.Positions)
                     {
-                        _pins.Add(new Pin
+                        TaskSpot spot = null;
+                        foreach (var s in spots)
                         {
-                            World = position,
-                            Type = MarkerType.Task,
-                            Icon = Gfx.Diamond,
-                            Size = focused ? 24f : 18f,
-                            Color = color,
-                            ItemDot = objective.items.Count > 0,
-                            Label = quest.name,
-                            LabelColor = color,
-                            LabelOffset = -19f,
-                            LabelMinZoom = focused || Settings.ShowTaskNames.Value ? 0f : 2.5f,
-                            HitRadius = 12f,
-                            Target = new ObjectiveRef { Quest = quest, Objective = objective, Position = position },
-                            Tooltip = tooltip,
-                        });
+                            float dx = s.Position.x - position.x, dz = s.Position.z - position.z, dy = s.Position.y - position.y;
+                            if (dx * dx + dz * dz <= TaskMergeMetres * TaskMergeMetres && Mathf.Abs(dy) < 8f)
+                            {
+                                spot = s;
+                                break;
+                            }
+                        }
+                        if (spot == null)
+                        {
+                            spot = new TaskSpot { Position = position, First = objective };
+                            spots.Add(spot);
+                        }
+                        if (!spot.Steps.Contains(objective.text)) spot.Steps.Add(objective.text);
+                        spot.AllDone &= objective.done;
+                        spot.HasItem |= objective.items.Count > 0;
                     }
+                }
+
+                foreach (var spot in spots)
+                {
+                    var color = spot.AllDone ? doneColor : Gfx.TaskColor;
+                    _pins.Add(new Pin
+                    {
+                        World = spot.Position,
+                        Type = MarkerType.Task,
+                        Icon = Gfx.Diamond,
+                        Size = focused ? 24f : 18f,
+                        Color = color,
+                        ItemDot = spot.HasItem,
+                        Label = quest.name,
+                        LabelColor = color,
+                        LabelOffset = -19f,
+                        LabelMinZoom = focused || Settings.ShowTaskNames.Value ? 0f : 2.5f,
+                        HitRadius = 12f,
+                        Target = new ObjectiveRef { Quest = quest, Objective = spot.First, Position = spot.Position },
+                        Tooltip = quest.name + "\n" + string.Join("\n", spot.Steps),
+                    });
                 }
             }
         }
@@ -524,8 +560,22 @@ namespace FieldTablet
             return true;
         }
 
+        // Labels already drawn this frame: a label that would cover one of them is left out (hover still names the pin).
+        private readonly List<Rect> _labelRects = new List<Rect>();
+
+        private bool LabelFits(Rect rect)
+        {
+            foreach (var other in _labelRects)
+            {
+                if (other.Overlaps(rect)) return false;
+            }
+            _labelRects.Add(rect);
+            return true;
+        }
+
         private void DrawPins(Rect view)
         {
+            _labelRects.Clear();
             foreach (var pin in _pins)
             {
                 if (pin.Follow != null && !Following(pin.Follow, ref pin.World)) continue;
@@ -540,7 +590,13 @@ namespace FieldTablet
                 }
                 if (pin.Label != null && !_mini && _ppm >= pin.LabelMinZoom)
                 {
-                    Gfx.ShadowLabel(new Rect(point.x - 110f, point.y + pin.LabelOffset * scale - 9f, 220f, 18f), pin.Label, Gfx.MapLabel, pin.LabelColor);
+                    var rect = new Rect(point.x - 110f, point.y + pin.LabelOffset * scale - 9f, 220f, 18f);
+                    if (pin.LabelWidth < 0f) pin.LabelWidth = Gfx.MapLabel.CalcSize(new GUIContent(pin.Label)).x + 4f;
+                    float width = pin.LabelWidth;
+                    if (LabelFits(new Rect(point.x - width / 2f, rect.y, width, rect.height)))
+                    {
+                        Gfx.ShadowLabel(rect, pin.Label, Gfx.MapLabel, pin.LabelColor);
+                    }
                 }
             }
 
