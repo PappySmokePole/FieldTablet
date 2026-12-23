@@ -114,8 +114,9 @@ server/src/
 
 ## Changes
 
-**3.1.1** (SPT 5.0): story tasks show a readable name instead of an ID code, and hidden quests the game never shows are
-left off the list.
+**3.1.1** (SPT 5.0): story tasks are named by their chapter (Batya, The Labyrinth...) instead of showing an ID code,
+and hidden quests the game never shows are left off the list. Task steps close together share one pin, hover it to see
+them all. Map labels don't pile on top of each other anymore. Update both the client and server parts.
 
 **3.1.0** (SPT 5.0): the whole mod moved to SPT 5.0. Same features as 1.4.1. The open key is now `J`, because the
 game uses `M` for its own map on 5.0. Task pins also read the new 5.0 task places (stash and marker spots, story
