@@ -38,6 +38,12 @@ namespace FieldTablet
         internal static ConfigEntry<float> MinimapOpacity;
         internal static ConfigEntry<float> MinimapX;
         internal static ConfigEntry<float> MinimapY;
+        internal static ConfigEntry<bool> ShowCompass;
+        internal static ConfigEntry<float> CompassWidth;
+        internal static ConfigEntry<float> CompassOpacity;
+        internal static ConfigEntry<bool> CompassTasks;
+        internal static ConfigEntry<bool> CompassExtracts;
+        internal static ConfigEntry<bool> CompassMarkers;
 
         internal static void Bind(ConfigFile cfg)
         {
@@ -118,6 +124,24 @@ namespace FieldTablet
             MinimapY = cfg.Bind(mini, "Minimap position down", 0.03f, new ConfigDescription(
                 "0 = top of the screen, 1 = bottom. Easier: in raid, open the tablet and click 'Move minimap'.",
                 new AcceptableValueRange<float>(0f, 1f), new ConfigurationManagerAttributes { Order = 5 }));
+
+            const string compass = "8. Compass";
+            ShowCompass = cfg.Bind(compass, "Show compass", false, new ConfigDescription(
+                "Shows a compass strip at the top middle of the screen while the tablet is closed. It points to your tasks and " +
+                "extracts (and waypoints and team markers if you want). The marker you are facing shows its name and distance.",
+                null, new ConfigurationManagerAttributes { Order = 10 }));
+            CompassWidth = cfg.Bind(compass, "Compass width", 640f, new ConfigDescription(
+                "How wide the compass is (on a 1080p screen).", new AcceptableValueRange<float>(300f, 1100f),
+                new ConfigurationManagerAttributes { Order = 9 }));
+            CompassOpacity = cfg.Bind(compass, "Compass background opacity", 1f, new ConfigDescription(
+                "How dark the compass background is. Letters and markers stay solid.", new AcceptableValueRange<float>(0f, 1f),
+                new ConfigurationManagerAttributes { Order = 8 }));
+            CompassTasks = cfg.Bind(compass, "Compass shows tasks", true, new ConfigDescription(
+                "Task places you haven't finished yet.", null, new ConfigurationManagerAttributes { Order = 7 }));
+            CompassExtracts = cfg.Bind(compass, "Compass shows extracts", true, new ConfigDescription(
+                "Extracts you can use.", null, new ConfigurationManagerAttributes { Order = 6 }));
+            CompassMarkers = cfg.Bind(compass, "Compass shows waypoints and markers", true, new ConfigDescription(
+                "Your waypoints, team markers, enemy marks and airdrops.", null, new ConfigurationManagerAttributes { Order = 5 }));
 
             MarkerStyle.Bind(cfg);
         }

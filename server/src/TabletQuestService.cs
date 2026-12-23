@@ -89,6 +89,11 @@ public class TabletQuestService(
         foreach (var quest in templates.Quests.Values)
         {
             var id = quest.Id.ToString();
+            // Hidden helper quests behind the 5.0 story (the game never shows them as tasks).
+            if (quest.NotDisplayedQuest == true)
+            {
+                continue;
+            }
             if (started.ContainsKey(id) && seen.Add(id))
             {
                 yield return quest;
@@ -116,12 +121,23 @@ public class TabletQuestService(
         var info = new QuestInfo
         {
             Id = id,
-            Name = Text(locale, id + " name", quest.Name ?? id),
             Trader = Text(locale, quest.TraderId + " Nickname", TraderName(quest.TraderId)),
             Description = Text(locale, id + " description", ""),
             Status = status.Status.ToString(),
             AnyMap = fit == MapFit.AnyMap,
         };
+
+        info.Name = Text(locale, id + " name", quest.Name ?? "");
+        if (string.IsNullOrWhiteSpace(info.Name) || info.Name == id + " name")
+        {
+            // 5.0 story chapter steps (and some mod tasks) have no name in the server's texts; the game client may
+            // still have one, and the tablet asks the game first. This is only what shows when it doesn't.
+            info.Name = quest.IsStoryQuest == true ? StoryChapterName(id, locale) ?? "Story task" : "Unnamed task";
+        }
+        if (quest.IsStoryQuest == true)
+        {
+            info.Trader = "Story"; // story steps belong to a stand-in trader called "trader_player"
+        }
 
         foreach (var condition in quest.Conditions?.AvailableForFinish ?? [])
         {
@@ -142,6 +158,107 @@ public class TabletQuestService(
             info.Objectives.Add(objective);
         }
         return info;
+    }
+
+    // ---------- 5.0 story chapters ----------
+
+    private Dictionary<string, string>? _chapterOf;
+
+    /// <summary>
+    /// The chapter a story step belongs to ("Batya", "The Labyrinth"...). The steps have no names of their own; the
+    /// chapters (listed in the main quests table) finish when their steps do, and each step unlocks the next.
+    /// Worked out once, the first time it's needed: the quest tables don't change while the server runs.
+    /// </summary>
+    private string? StoryChapterName(string questId, Dictionary<string, string> locale)
+    {
+        _chapterOf ??= BuildChapterMap();
+        return _chapterOf.TryGetValue(questId, out var chapter)
+            && locale.TryGetValue(chapter + " name", out var name) && !string.IsNullOrWhiteSpace(name)
+            ? name
+            : null;
+    }
+
+    private Dictionary<string, string> BuildChapterMap()
+    {
+        var owner = new Dictionary<string, string>();
+        try
+        {
+            var quests = templates.Quests;
+            var chapters = new HashSet<string>((templates.MainQuests?.Chapters ?? []).Select(c => c.ChapterId.ToString()));
+
+            IEnumerable<string> QuestRefs(Quest quest, List<QuestCondition>? conditions)
+            {
+                foreach (var condition in conditions ?? [])
+                {
+                    if (!string.Equals(condition.ConditionType, "Quest", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    foreach (var target in Targets(condition.Target))
+                    {
+                        yield return target;
+                    }
+                }
+            }
+
+            bool IsStep(string id) =>
+                !chapters.Contains(id) && MongoId.IsValidMongoId(id) && quests.TryGetValue(new MongoId(id), out var q) && q.IsStoryQuest == true;
+
+            foreach (var chapterId in chapters)
+            {
+                if (!quests.TryGetValue(new MongoId(chapterId), out var chapter))
+                {
+                    continue;
+                }
+                foreach (var step in QuestRefs(chapter, chapter.Conditions?.AvailableForFinish))
+                {
+                    owner.TryAdd(step, chapterId);
+                }
+            }
+
+            // Steps that aren't named by the chapter itself are linked to it through the steps before and after them.
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                foreach (var (mongoId, quest) in quests)
+                {
+                    var id = mongoId.ToString();
+                    if (owner.ContainsKey(id) || !IsStep(id))
+                    {
+                        continue;
+                    }
+                    var linked = QuestRefs(quest, quest.Conditions?.AvailableForStart)
+                        .Concat(QuestRefs(quest, quest.Conditions?.AvailableForFinish))
+                        .FirstOrDefault(owner.ContainsKey);
+                    if (linked != null)
+                    {
+                        owner[id] = owner[linked];
+                        changed = true;
+                    }
+                }
+                foreach (var (id, chapterId) in owner.ToList())
+                {
+                    if (!MongoId.IsValidMongoId(id) || !quests.TryGetValue(new MongoId(id), out var quest))
+                    {
+                        continue;
+                    }
+                    foreach (var before in QuestRefs(quest, quest.Conditions?.AvailableForStart))
+                    {
+                        if (!owner.ContainsKey(before) && IsStep(before))
+                        {
+                            owner[before] = chapterId;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.Warning(Tag + "story chapter lookup failed: " + ex.Message);
+        }
+        return owner;
     }
 
     // ---------- which map a task belongs to ----------

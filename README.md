@@ -7,11 +7,11 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 
 | Your SPT version | Download | Open key |
 |---|---|---|
-| **SPT 5.0.x** | **3.1.0** or newer (3.x) | `J` |
+| **SPT 5.0.x** | **3.2.1** or newer (3.x) | `J` |
 | SPT 4.1.x | **1.4.1** (the last 1.x release) | `M` |
 
 The 3.x versions only work on SPT 5.0 and the 1.x versions only work on SPT 4.1. They don't mix, so grab the one that
-matches your SPT. Both have the same features. The 5.0 code is on `main`, the 4.1 code is tagged `v1.4.1`.
+matches your SPT. New features only go into the 5.0 version. The 5.0 code is on `main`, the 4.1 code is tagged `v1.4.1`.
 
 ![Field Tablet map on Woods](docs/map-overview.png)
 
@@ -38,6 +38,8 @@ matches your SPT. Both have the same features. The 5.0 code is on `main`, the 4.
 - **Minimap** (**off by default**): turn on *Show minimap* in F12 under *7. Minimap* for a small north-up map on
   screen while the tablet is closed. To move or resize it, open the tablet and click *Move minimap* on the toolbar, then
   drag it, drag its corner, or scroll over it to zoom.
+- **Compass** (**off by default**, 5.0 only): turn on *Show compass* in F12 under *8. Compass* for a strip at the top of
+  the screen with your heading, tasks, extracts and waypoints.
 - **Hold to peek**: hold the open key to look at the map while you keep moving, let go to close it. A quick tap
   opens it as usual.
 - **Make it yours** in F12: a size and an icon for every marker type, colours for bots from other mods (RUAF, UNTAR
@@ -113,6 +115,12 @@ server/src/
 ```
 
 ## Changes
+
+**3.2.1** (SPT 5.0): new compass at the top of the screen, off by default (F12 > *8. Compass*). The minimap and compass
+hide while your inventory or a loot screen is open. Story tasks are named by their chapter (Batya, The Labyrinth...)
+instead of showing an ID code, and hidden quests the game never shows are left off the list. Task steps close together
+share one pin, hover it to see them all. Map labels don't pile on top of each other anymore. Update both the client and
+server parts.
 
 **3.1.0** (SPT 5.0): the whole mod moved to SPT 5.0. Same features as 1.4.1. The open key is now `J`, because the
 game uses `M` for its own map on 5.0. Task pins also read the new 5.0 task places (stash and marker spots, story
