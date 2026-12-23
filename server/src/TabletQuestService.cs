@@ -234,9 +234,14 @@ public class TabletQuestService(
             objective.Zones.Add(condition.ZoneId);
         }
 
+        // 5.0 data: stash and marker spots are a list now ("zoneIds"), only a few tasks still use "zoneId".
+        objective.Zones.AddRange(condition.ZoneIds ?? []);
+
         switch (condition.ConditionType)
         {
             case "VisitPlace":
+            case "LocationTrigger":   // 5.0 story steps: a trigger in the level, named by its id
+            case "SearchAndDestroy":  // 5.0: cameras and other objects to find and destroy
                 objective.Zones.AddRange(Targets(condition.Target));
                 break;
             case "FindItem":
@@ -249,7 +254,8 @@ public class TabletQuestService(
 
         foreach (var sub in condition.Counter?.Conditions ?? [])
         {
-            if (sub.ConditionType.Equals("VisitPlace", StringComparison.OrdinalIgnoreCase))
+            if (sub.ConditionType.Equals("VisitPlace", StringComparison.OrdinalIgnoreCase)
+                || sub.ConditionType.Equals("LaunchFlare", StringComparison.OrdinalIgnoreCase))
             {
                 objective.Zones.AddRange(Targets(sub.Target));
             }
@@ -319,6 +325,10 @@ public class TabletQuestService(
                 return "Sell items to the trader";
             case "WeaponAssembly":
                 return "Modify a weapon to spec";
+            case "SearchAndDestroy":
+                return "Find and destroy the marked objects";
+            case "LocationTrigger":
+                return "Go to the marked place";
             default:
                 return condition.ConditionType ?? "";
         }
