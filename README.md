@@ -7,7 +7,7 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 
 | Your SPT version | Download | Open key |
 |---|---|---|
-| **SPT 5.0.x** | **3.2.1** or newer (3.x) | `J` |
+| **SPT 5.0.x** | **3.2.2** or newer (3.x) | `J` |
 | SPT 4.1.x | **1.4.1** (the last 1.x release) | `M` |
 
 The 3.x versions only work on SPT 5.0 and the 1.x versions only work on SPT 4.1. They don't mix, so grab the one that
@@ -115,6 +115,8 @@ server/src/
 ```
 
 ## Changes
+
+**3.2.2** (SPT 5.0): performance. The compass and minimap only redraw when something on them changes, not every frame.
 
 **3.2.1** (SPT 5.0): new compass at the top of the screen, off by default (F12 > *8. Compass*). The minimap and compass
 hide while your inventory or a loot screen is open. Story tasks are named by their chapter (Batya, The Labyrinth...)
