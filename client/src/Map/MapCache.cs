@@ -3,9 +3,9 @@ using System.Collections;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
+using System.Text.Json;
 using UnityEngine;
-using UnityEngine.Experimental.Rendering;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 
 namespace FieldTablet
 {
@@ -16,6 +16,8 @@ namespace FieldTablet
     internal static class MapCache
     {
         private const int FormatVersion = 3;
+
+        private static readonly JsonSerializerOptions Json = new JsonSerializerOptions { IncludeFields = true };
 
         private class BoundsFile
         {
@@ -53,7 +55,7 @@ namespace FieldTablet
                     string heightPath = Path.Combine(Directory, key + ".hgt");
                     if (!File.Exists(pngPath) || !File.Exists(jsonPath) || !File.Exists(heightPath)) return;
 
-                    var b = JsonConvert.DeserializeObject<BoundsFile>(File.ReadAllText(jsonPath));
+                    var b = JsonSerializer.Deserialize<BoundsFile>(File.ReadAllText(jsonPath), Json);
                     if (b == null || b.version != FormatVersion) return;
                     byte[] raw = File.ReadAllBytes(heightPath);
                     if (raw.Length != b.width * b.height * sizeof(float)) return;
@@ -85,7 +87,7 @@ namespace FieldTablet
             {
                 bool turn = (textureTurn & 1) == 1;
                 var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                if (texture.LoadImage(png, !turn))
+                if (ImageConversion.LoadImage(texture, (Il2CppStructArray<byte>)png, !turn))
                 {
                     if (turn)
                     {
@@ -146,12 +148,12 @@ namespace FieldTablet
                 try
                 {
                     System.IO.Directory.CreateDirectory(Directory);
-                    byte[] png = ImageConversion.EncodeArrayToPNG(pixels, GraphicsFormat.R8G8B8A8_UNorm, (uint)bounds.width, (uint)bounds.height);
+                    byte[] png = Png.Encode(pixels, bounds.width, bounds.height);
                     var raw = new byte[heights.Length * sizeof(float)];
                     Buffer.BlockCopy(heights, 0, raw, 0, raw.Length);
                     File.WriteAllBytes(Path.Combine(Directory, key + ".png"), png);
                     File.WriteAllBytes(Path.Combine(Directory, key + ".hgt"), raw);
-                    File.WriteAllText(Path.Combine(Directory, key + ".json"), JsonConvert.SerializeObject(bounds));
+                    File.WriteAllText(Path.Combine(Directory, key + ".json"), JsonSerializer.Serialize(bounds, Json));
                 }
                 catch (Exception ex)
                 {

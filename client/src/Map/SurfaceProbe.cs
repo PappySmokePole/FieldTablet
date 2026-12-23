@@ -67,7 +67,8 @@ namespace FieldTablet
                 var collider = hit.collider;
                 if (collider == null) return Surface.Structure;
 
-                if (collider is TerrainCollider terrainCollider)
+                var terrainCollider = collider.TryCast<TerrainCollider>();
+                if (terrainCollider != null)
                 {
                     TerrainSampler sampler = null;
                     try { sampler = TerrainSampler.For(terrainCollider); }
@@ -88,7 +89,8 @@ namespace FieldTablet
                     return Surface.Grass;
                 }
 
-                if (collider.GetComponent<BaseBallistic>() is BallisticCollider ballistic)
+                var ballistic = collider.GetComponent<BaseBallistic>()?.TryCast<BallisticCollider>();
+                if (ballistic != null)
                 {
                     byte byMaterial = Surface.FromMaterial(ballistic.TypeOfMaterial);
                     if (byMaterial != Surface.None) return byMaterial;

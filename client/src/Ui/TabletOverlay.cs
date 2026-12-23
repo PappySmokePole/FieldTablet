@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace FieldTablet
@@ -8,7 +9,9 @@ namespace FieldTablet
     /// </summary>
     internal sealed class TabletOverlay : MonoBehaviour
     {
-        public TabletController Tablet;
+        public TabletOverlay(IntPtr pointer) : base(pointer) { }
+
+        internal TabletController Tablet;
 
         private void Awake()
         {

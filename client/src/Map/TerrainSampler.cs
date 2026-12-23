@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace FieldTablet
@@ -38,9 +40,9 @@ namespace FieldTablet
             // Name each painted layer: by texture name first, then by the footstep sound the game gives it.
             int layers = data.alphamapLayers;
             var surfaces = new byte[Mathf.Max(1, layers)];
-            BaseBallistic.ESurfaceSound[] sounds = null;
+            Il2CppStructArray<BaseBallistic.ESurfaceSound> sounds = null;
             try { sounds = collider.GetComponent<TerrainBallistic>()?.TerrainMaterials; } catch { /* optional */ }
-            TerrainLayer[] terrainLayers = null;
+            Il2CppReferenceArray<TerrainLayer> terrainLayers = null;
             try { terrainLayers = data.terrainLayers; } catch { /* optional */ }
 
             for (int i = 0; i < surfaces.Length; i++)
@@ -78,11 +80,14 @@ namespace FieldTablet
             return block[(z - bz * Block) * Block + (x - bx * Block)];
         }
 
-        private byte[] ReadBlock(int x0, int z0)
+        private unsafe byte[] ReadBlock(int x0, int z0)
         {
             int w = Mathf.Min(Block, _resolution - x0);
             int h = Mathf.Min(Block, _resolution - z0);
-            float[,,] weights = _data.GetAlphamaps(x0, z0, w, h);
+            // The game hands back a [z, x, layer] array that C# can't index: read its values directly. They follow the
+            // 32-byte array header in one run.
+            var array = _data.GetAlphamaps(x0, z0, w, h);
+            float* weights = (float*)(array.Pointer + 32);
             var block = new byte[Block * Block];
             for (int z = 0; z < h; z++)
             {
@@ -92,15 +97,17 @@ namespace FieldTablet
                     float best = -1f;
                     for (int layer = 0; layer < _layers; layer++)
                     {
-                        if (weights[z, x, layer] > best)
+                        float weight = weights[(z * w + x) * _layers + layer];
+                        if (weight > best)
                         {
-                            best = weights[z, x, layer];
+                            best = weight;
                             strongest = layer;
                         }
                     }
                     block[z * Block + x] = strongest < _layerSurface.Length ? _layerSurface[strongest] : Surface.Grass;
                 }
             }
+            GC.KeepAlive(array);
             return block;
         }
 

@@ -62,7 +62,52 @@ namespace FieldTablet
 
             _lootCountSeen = -1;
             ScanQuestLoot(world);
+            RescanIfZonesMissing();
             ResolvePositions();
+            LogPinSummary();
+        }
+
+        /// <summary>
+        /// Tasks arrive a few seconds after the raid starts. Mods (WTT and others) add their quest zones when the raid
+        /// starts, after the loading-time scan, and the 5.0 game gives no hook for that. So if a task names a zone we
+        /// haven't seen, look through the level once more, now. Once per raid, never on a timer.
+        /// </summary>
+        private void RescanIfZonesMissing()
+        {
+            foreach (var quest in Quests)
+            {
+                foreach (var objective in quest.objectives)
+                {
+                    foreach (var zone in objective.zones)
+                    {
+                        if (ZoneIndex.TryGet(zone, out _)) continue;
+                        ZoneIndex.Scan();
+                        return;
+                    }
+                }
+            }
+        }
+
+        /// <summary>One line per raid in the log: how many task places got a pin, and which zone ids the level doesn't have.</summary>
+        private void LogPinSummary()
+        {
+            int places = 0, pinned = 0;
+            var missing = new List<string>();
+            foreach (var quest in Quests)
+            {
+                foreach (var objective in quest.objectives)
+                {
+                    if (objective.zones.Count == 0 && objective.items.Count == 0) continue;
+                    places++;
+                    if (objective.Positions.Count > 0) pinned++;
+                    foreach (var zone in objective.zones)
+                    {
+                        if (!ZoneIndex.TryGet(zone, out _) && missing.Count < 12) missing.Add(zone);
+                    }
+                }
+            }
+            Plugin.Log.LogInfo($"Task pins: {pinned} of {places} task places found on the map ({ZoneIndex.Count} zones in the level)"
+                               + (missing.Count > 0 ? ". Not in this level: " + string.Join(", ", missing) : "."));
         }
 
         /// <summary>Cheap check, call it now and then: refreshes pins when new zones appeared or loot changed.</summary>
@@ -130,7 +175,7 @@ namespace FieldTablet
             if (questData == null || Quests.Count == 0) return;
             try
             {
-                var byId = new Dictionary<string, EFT.Quests.QuestDataClass>(questData.Count);
+                var byId = new Dictionary<string, EFT.Quests.QuestStatusData>(questData.Count);
                 foreach (var data in questData)
                 {
                     if (data?.Id != null) byId[data.Id] = data;

@@ -1,7 +1,9 @@
 using System;
 using BepInEx;
 using BepInEx.Logging;
-using HarmonyLib;
+using BepInEx.Unity.IL2CPP;
+using SPTushonka.Reflection.Patching;
+using UnityEngine;
 
 namespace FieldTablet
 {
@@ -21,54 +23,53 @@ namespace FieldTablet
     /// </summary>
     [BepInPlugin(Guid, Name, Version)]
     [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
-    public class Plugin : BaseUnityPlugin
+    public class Plugin : BasePlugin
     {
         public const string Guid = "com.pappysmokepole.fieldtablet";
         public const string Name = "PappySmokePole-FieldTablet";
-        public const string Version = "1.4.1";
+        public const string Version = "3.1.0";
 
-        internal static ManualLogSource Log;
+        internal static new ManualLogSource Log;
 
-        private TabletController _tablet;
-
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
+            Log = base.Log;
             Settings.Bind(Config);
             MarkerStyle.EnsureFolder();
 
-            var harmony = new Harmony(Guid);
-            TryPatch(harmony, typeof(InputBlockPatch), "input blocking (the game will keep reading keys while the tablet is open)");
-            TryPatch(harmony, typeof(ZoneHooks), "quest zone tracking (zones added by mods after loading won't get pins)");
-            TryPatch(harmony, typeof(AirdropHooks), "airdrop tracking (airdrops won't show)");
+            TryPatch(() => new InputBlockPatch(), "input blocking (the game will keep reading keys while the tablet is open)");
+            TryPatch(() => new AirdropSyncHook(), "airdrop tracking (airdrops won't show)");
+            TryPatch(() => new AirdropStaticHook(), "static airdrop crates");
 
-            var overlay = gameObject.AddComponent<TabletOverlay>();
-            _tablet = new TabletController(this, overlay);
-            overlay.Tablet = _tablet;
+            var overlay = AddComponent<TabletOverlay>();
+            var host = AddComponent<TabletHost>();
+            overlay.Tablet = host.Tablet = new TabletController(host, overlay);
 
             Log.LogInfo($"{Name} {Version} loaded. Open key: {Settings.ToggleKey.Value}");
         }
 
-        private static void TryPatch(Harmony harmony, Type patchClass, string whatBreaks)
+        private static void TryPatch(Func<ModulePatch> create, string whatBreaks)
         {
             try
             {
-                harmony.CreateClassProcessor(patchClass).Patch();
+                create().Enable();
             }
             catch (Exception ex)
             {
                 Log.LogError($"Could not hook {whatBreaks}: {ex}");
             }
         }
+    }
 
-        private void Update()
-        {
-            _tablet.Update();
-        }
+    /// <summary>Runs the tablet's per-frame check and its map-drawing coroutines.</summary>
+    internal sealed class TabletHost : MonoBehaviour
+    {
+        public TabletHost(IntPtr pointer) : base(pointer) { }
 
-        private void OnDestroy()
-        {
-            _tablet?.Shutdown();
-        }
+        internal TabletController Tablet;
+
+        private void Update() => Tablet?.Update();
+
+        private void OnDestroy() => Tablet?.Shutdown();
     }
 }

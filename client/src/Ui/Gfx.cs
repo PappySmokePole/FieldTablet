@@ -222,7 +222,7 @@ namespace FieldTablet
                 {
                     float x = (col + 0.5f) / size * 2f - 1f;
                     float y = (row + 0.5f) / size * 2f - 1f;
-                    pixels[row * size + col] = new Color(1f, 1f, 1f, alpha(x, y));
+                    pixels[row * size + col] = new Color { r = 1f, g = 1f, b = 1f, a = alpha(x, y) };
                 }
             }
             texture.SetPixels(pixels);

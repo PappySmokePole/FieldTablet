@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using BepInEx.Configuration;
+using BepInEx.Unity.IL2CPP.Configuration;
+using BepInEx.Unity.IL2CPP.Utils.Collections;
 using Comfort.Common;
 using EFT;
 using UnityEngine;
@@ -32,7 +34,7 @@ namespace FieldTablet
         private readonly List<Waypoint> _waypoints = new List<Waypoint>();
         private readonly List<AirdropInfo> _airdrops = new List<AirdropInfo>();
         private readonly List<Player> _teammates = new List<Player>();
-        private readonly HashSet<Player> _humans = new HashSet<Player>();
+        private readonly HashSet<Player> _humans = new HashSet<Player>(SamePlayer.Instance);
         private readonly List<BotInfo> _bots = new List<BotInfo>();
         private readonly List<BodyInfo> _bodies = new List<BodyInfo>();
         private readonly List<Player> _playerScratch = new List<Player>();
@@ -118,7 +120,7 @@ namespace FieldTablet
 
             var world = CurrentWorld();
             // ReferenceEquals, not ==: a destroyed world compares equal to null in Unity, which used to hide raid ends.
-            if (!ReferenceEquals(world, _world))
+            if (!SameWorld(world, _world))
             {
                 EndRaid();
                 _world = world;
@@ -136,7 +138,13 @@ namespace FieldTablet
                 }
                 return;
             }
-            if (!_raidReady) StartRaid();
+            if (!_raidReady)
+            {
+                // On 5.0 the hideout is a plain game world too (and its id may be empty): not a raid, no tablet.
+                string id = _world.LocationId;
+                if (string.IsNullOrEmpty(id) || id.Equals("hideout", StringComparison.OrdinalIgnoreCase)) return;
+                StartRaid();
+            }
 
             bool alive = _me.HealthController != null && _me.HealthController.IsAlive;
             if (!alive && _open) SetOpen(false);
@@ -163,7 +171,7 @@ namespace FieldTablet
             }
             if (_open && Time.time >= _nextQuestRefresh)
             {
-                // Quest loot can be picked up and mods can add zones late; both are cheap to check.
+                // Quest loot can be picked up; cheap to check.
                 _nextQuestRefresh = Time.time + 2f;
                 _quests.RefreshIfChanged(_world);
             }
@@ -181,11 +189,15 @@ namespace FieldTablet
             return Settings.ShowWorldMarkers.Value && _worldMarks.Count > 0;
         }
 
+        /// <summary>Compares the game objects themselves: the game can hand out a new C# wrapper for the same world.</summary>
+        private static bool SameWorld(GameWorld a, GameWorld b) =>
+            ReferenceEquals(a, b) || (!ReferenceEquals(a, null) && !ReferenceEquals(b, null) && a.Pointer == b.Pointer);
+
         private static GameWorld CurrentWorld()
         {
             if (!Singleton<GameWorld>.Instantiated) return null;
             var world = Singleton<GameWorld>.Instance;
-            if (world == null || world is HideoutGameWorld) return null;
+            if (world == null || world.TryCast<HideoutGameWorld>() != null) return null;
             return world;
         }
 
@@ -261,7 +273,7 @@ namespace FieldTablet
             if (players == null) yield break;
             foreach (var p in players)
             {
-                if (p == null || p == _me || p.IsYourPlayer || _humans.Contains(p) || _teammates.Contains(p)) continue;
+                if (p == null || p == _me || p.IsYourPlayer || _humans.Contains(p) || _teammates.Exists(t => t.Pointer == p.Pointer)) continue;
                 if (p.HealthController == null || !p.HealthController.IsAlive) continue;
                 yield return p;
             }
@@ -454,7 +466,7 @@ namespace FieldTablet
             InputBlockPatch.Active = false;
         }
 
-        private void StartRoutine(IEnumerator routine) => _running.Add(_host.StartCoroutine(routine));
+        private void StartRoutine(IEnumerator routine) => _running.Add(_host.StartCoroutine(routine.WrapToIl2Cpp()));
 
         // ---------- open / close ----------
 

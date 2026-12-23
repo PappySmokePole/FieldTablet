@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace FieldTablet
@@ -134,7 +135,7 @@ namespace FieldTablet
                     {
                         // Keep the top-left corner where it is.
                         float size = Mathf.Clamp(Mathf.Max(mouse.x - frame.x, mouse.y - frame.y), 120f, Mathf.Min(700f, VirtualHeight - 20f));
-                        _miniLive.width = _miniLive.height = Mathf.Round(size);
+                        _miniLive.width = _miniLive.height = MathF.Round(size);
                     }
                     e.Use();
                     break;
@@ -145,7 +146,7 @@ namespace FieldTablet
                     break;
                 case EventType.ScrollWheel when frame.Contains(mouse):
                     float range = Settings.MinimapRange.Value * (e.delta.y > 0f ? 1.15f : 1f / 1.15f);
-                    Settings.MinimapRange.Value = Mathf.Round(Mathf.Clamp(range, 60f, 800f));
+                    Settings.MinimapRange.Value = MathF.Round(Mathf.Clamp(range, 60f, 800f));
                     e.Use();
                     break;
             }

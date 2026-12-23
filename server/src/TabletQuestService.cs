@@ -116,7 +116,7 @@ public class TabletQuestService(
         var info = new QuestInfo
         {
             Id = id,
-            Name = Text(locale, id + " name", quest.QuestName ?? quest.Name ?? id),
+            Name = Text(locale, id + " name", quest.Name ?? id),
             Trader = Text(locale, quest.TraderId + " Nickname", TraderName(quest.TraderId)),
             Description = Text(locale, id + " description", ""),
             Status = status.Status.ToString(),

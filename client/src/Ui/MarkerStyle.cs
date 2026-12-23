@@ -66,7 +66,7 @@ namespace FieldTablet
         public static void OpenFolder()
         {
             EnsureFolder();
-            try { System.Diagnostics.Process.Start(IconFolder); }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(IconFolder) { UseShellExecute = true }); }
             catch (Exception ex) { Plugin.Log.LogWarning("Could not open the icons folder: " + ex.Message); }
         }
 
@@ -231,7 +231,7 @@ namespace FieldTablet
                 string path = Path.Combine(IconFolder, name + ".png");
                 if (!File.Exists(path)) return null;
                 var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "FieldTabletIcon_" + name };
-                if (!texture.LoadImage(File.ReadAllBytes(path), true))
+                if (!ImageConversion.LoadImage(texture, (Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)File.ReadAllBytes(path), true))
                 {
                     UnityEngine.Object.Destroy(texture);
                     Plugin.Log.LogWarning("Custom icon could not be read: " + path);

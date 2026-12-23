@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using EFT;
 using Fika.Core.Main.Components;
 
@@ -13,7 +13,7 @@ namespace FieldTablet
     /// </summary>
     internal static class FikaBridge
     {
-        public static readonly bool Present = Chainloader.PluginInfos.ContainsKey("com.fika.core");
+        public static readonly bool Present = IL2CPPChainloader.Instance.Plugins.ContainsKey("com.fika.core");
 
         /// <summary>Same id on every PC in one Fika raid, so markers can be shared per raid. Null when not in Fika.</summary>
         public static string RaidServerId()

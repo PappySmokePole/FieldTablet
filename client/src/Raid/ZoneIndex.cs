@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using EFT.Interactive;
-using HarmonyLib;
 using UnityEngine;
 
 namespace FieldTablet
 {
     /// <summary>
     /// Positions of named places in the level (quest zones and bot zones), looked up by id.
-    /// Filled by one scan while the raid is still loading, then kept up to date by <see cref="ZoneHooks"/>
-    /// for zones that mods (WTT and others) create after the raid has started.
+    /// Filled by one scan while the raid is still loading.
+    /// (4.1 also hooked TriggerWithId.SetId for zones that mods add later. In the 5.0 game that method shares its code
+    /// with hundreds of others, so it can't be hooked.)
     /// </summary>
     internal static class ZoneIndex
     {
@@ -89,27 +89,6 @@ namespace FieldTablet
         {
             var collider = go.GetComponent<Collider>();
             return collider != null ? collider.bounds.center : go.transform.position;
-        }
-    }
-
-    /// <summary>Catches quest zones that get their id after loading (mods set them at raid start).</summary>
-    [HarmonyPatch(typeof(TriggerWithId), nameof(TriggerWithId.SetId))]
-    internal static class ZoneHooks
-    {
-        [HarmonyPostfix]
-        private static void Postfix(TriggerWithId __instance, string id)
-        {
-            try
-            {
-                if (__instance != null && !string.IsNullOrEmpty(id) && __instance.gameObject.scene.IsValid())
-                {
-                    ZoneIndex.Add(id, ZoneIndex.CenterOf(__instance.gameObject));
-                }
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogDebug("Zone hook: " + ex.Message);
-            }
         }
     }
 }

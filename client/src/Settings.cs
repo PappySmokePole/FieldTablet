@@ -1,4 +1,5 @@
 using BepInEx.Configuration;
+using BepInEx.Unity.IL2CPP.Configuration;
 using UnityEngine;
 
 namespace FieldTablet
@@ -42,7 +43,7 @@ namespace FieldTablet
         {
             const string general = "1. General", markers = "2. Markers", map = "3. Map";
 
-            ToggleKey = cfg.Bind(general, "Open tablet", new KeyboardShortcut(KeyCode.M),
+            ToggleKey = cfg.Bind(general, "Open tablet", new KeyboardShortcut(KeyCode.J),
                 "Key that opens and closes the tablet in raid.");
             UiScale = cfg.Bind(general, "Tablet size", 1f, new ConfigDescription(
                 "Size of the tablet on screen.", new AcceptableValueRange<float>(0.6f, 1.6f)));

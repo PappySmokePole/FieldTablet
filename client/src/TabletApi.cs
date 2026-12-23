@@ -73,10 +73,6 @@ namespace FieldTablet
                 {
                     MapOverlays[i](view);
                 }
-                catch (ExitGUIException)
-                {
-                    throw;
-                }
                 catch (Exception ex)
                 {
                     LogAddOnError("map overlay", ex);

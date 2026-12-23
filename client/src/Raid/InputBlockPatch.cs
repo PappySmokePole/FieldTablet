@@ -1,6 +1,8 @@
-using System.Collections.Generic;
+using System.Reflection;
 using EFT.InputSystem;
 using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SPTushonka.Reflection.Patching;
 
 namespace FieldTablet
 {
@@ -8,15 +10,16 @@ namespace FieldTablet
     /// While the tablet is open, the game gets no movement/look/fire input and shows the cursor.
     /// The game calls this for its input tree every frame; when the tablet is closed the patch only reads one bool.
     /// </summary>
-    [HarmonyPatch(typeof(InputNodeAbstract), nameof(InputNodeAbstract.TranslateInput))]
-    internal static class InputBlockPatch
+    internal sealed class InputBlockPatch : ModulePatch
     {
         internal static bool Active;
 
-        [HarmonyPrefix]
-        private static void Prefix(InputNodeAbstract __instance, List<ECommand> __0, ref float[] __1)
+        protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(InputNodeAbstract), nameof(InputNodeAbstract.TranslateInput));
+
+        [PatchPrefix]
+        private static void Prefix(InputNodeAbstract __instance, Il2CppSystem.Collections.Generic.List<ECommand> __0, ref Il2CppStructArray<float> __1)
         {
-            if (!Active || !(__instance is InputTree)) return;
+            if (!Active || __instance.TryCast<InputTree>() == null) return;
             __0?.Clear();
             if (__1 != null)
             {
@@ -24,10 +27,10 @@ namespace FieldTablet
             }
         }
 
-        [HarmonyPostfix]
+        [PatchPostfix]
         private static void Postfix(InputNodeAbstract __instance, ref ECursorResult __2)
         {
-            if (Active && __instance is InputTree) __2 = ECursorResult.ShowCursor;
+            if (Active && __instance.TryCast<InputTree>() != null) __2 = ECursorResult.ShowCursor;
         }
     }
 }
