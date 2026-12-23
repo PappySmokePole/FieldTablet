@@ -7,7 +7,7 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 
 | Your SPT version | Download | Open key |
 |---|---|---|
-| **SPT 5.0.x** | **3.1.0** or newer (3.x) | `J` |
+| **SPT 5.0.x** | **3.1.1** or newer (3.x) | `J` |
 | SPT 4.1.x | **1.4.1** (the last 1.x release) | `M` |
 
 The 3.x versions only work on SPT 5.0 and the 1.x versions only work on SPT 4.1. They don't mix, so grab the one that
@@ -113,6 +113,9 @@ server/src/
 ```
 
 ## Changes
+
+**3.1.1** (SPT 5.0): story tasks show a readable name instead of an ID code, and hidden quests the game never shows are
+left off the list.
 
 **3.1.0** (SPT 5.0): the whole mod moved to SPT 5.0. Same features as 1.4.1. The open key is now `J`, because the
 game uses `M` for its own map on 5.0. Task pins also read the new 5.0 task places (stash and marker spots, story
