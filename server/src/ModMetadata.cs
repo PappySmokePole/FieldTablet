@@ -10,7 +10,7 @@ public record ModMetadata : IModMetadata
     public string Name { get; init; } = "PappySmokePole-FieldTablet";
     public string Author { get; init; } = "PappySmokePole";
     public List<string>? Contributors { get; init; }
-    public Version Version { get; init; } = new("3.1.1");
+    public Version Version { get; init; } = new("3.2.1");
     public Range SptVersion { get; init; } = new("~5.0.0");
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, Range>? ModDependencies { get; init; }

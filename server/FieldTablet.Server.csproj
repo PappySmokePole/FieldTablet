@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Pappy.FieldTablet.Server</AssemblyName>
     <RootNamespace>FieldTablet.Server</RootNamespace>
-    <Version>3.1.1</Version>
+    <Version>3.2.1</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
