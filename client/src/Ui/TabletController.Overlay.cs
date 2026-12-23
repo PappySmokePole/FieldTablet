@@ -34,10 +34,6 @@ namespace FieldTablet
                 else if (repaint)
                 {
                     if (Settings.ShowWorldMarkers.Value) DrawWorldMarkers();
-                    // Out of the way while the inventory or a loot screen is open.
-                    bool menuOpen = _me != null && _me.IsInventoryOpened;
-                    if (MinimapOn && !menuOpen) DrawMinimap(MinimapRect());
-                    if (CompassOn && !menuOpen) DrawCompass();
                 }
                 if (repaint) DrawToasts();
             }
