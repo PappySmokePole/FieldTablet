@@ -185,7 +185,7 @@ namespace FieldTablet
         private bool NeedsGui()
         {
             if (_world == null || !_raidReady || _me == null) return false;
-            if (_open || _toasts.Count > 0 || MinimapOn) return true;
+            if (_open || _toasts.Count > 0 || MinimapOn || CompassOn) return true;
             return Settings.ShowWorldMarkers.Value && _worldMarks.Count > 0;
         }
 

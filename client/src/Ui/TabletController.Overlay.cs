@@ -35,6 +35,7 @@ namespace FieldTablet
                 {
                     if (Settings.ShowWorldMarkers.Value) DrawWorldMarkers();
                     if (MinimapOn) DrawMinimap(MinimapRect());
+                    if (CompassOn) DrawCompass();
                 }
                 if (repaint) DrawToasts();
             }

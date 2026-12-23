@@ -39,6 +39,7 @@ namespace FieldTablet
             public object Target;       // what a click selects
             public string Tooltip;
             public bool TooltipDistance;
+            public bool Faded;          // a finished task step: shown dimmed on the map, left off the compass
             public Player Follow;       // enemy mark on a bot: drawn where the bot is now, hidden once it dies
         }
 
@@ -308,6 +309,7 @@ namespace FieldTablet
                         Size = focused ? 24f : 18f,
                         Color = color,
                         ItemDot = spot.HasItem,
+                        Faded = spot.AllDone,
                         Label = quest.name,
                         LabelColor = color,
                         LabelOffset = -19f,
