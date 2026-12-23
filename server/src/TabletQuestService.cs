@@ -89,6 +89,11 @@ public class TabletQuestService(
         foreach (var quest in templates.Quests.Values)
         {
             var id = quest.Id.ToString();
+            // Hidden helper quests behind the 5.0 story (the game never shows them as tasks).
+            if (quest.NotDisplayedQuest == true)
+            {
+                continue;
+            }
             if (started.ContainsKey(id) && seen.Add(id))
             {
                 yield return quest;
@@ -116,12 +121,19 @@ public class TabletQuestService(
         var info = new QuestInfo
         {
             Id = id,
-            Name = Text(locale, id + " name", quest.Name ?? id),
             Trader = Text(locale, quest.TraderId + " Nickname", TraderName(quest.TraderId)),
             Description = Text(locale, id + " description", ""),
             Status = status.Status.ToString(),
             AnyMap = fit == MapFit.AnyMap,
         };
+
+        info.Name = Text(locale, id + " name", quest.Name ?? "");
+        if (string.IsNullOrWhiteSpace(info.Name) || info.Name == id + " name")
+        {
+            // 5.0 story chapter steps (and some mod tasks) have no name in the server's texts; the game client may
+            // still have one, and the tablet asks the game first. This is only what shows when it doesn't.
+            info.Name = quest.IsStoryQuest == true ? "Story chapter task" : "Unnamed task";
+        }
 
         foreach (var condition in quest.Conditions?.AvailableForFinish ?? [])
         {
