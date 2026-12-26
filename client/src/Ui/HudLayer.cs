@@ -69,6 +69,17 @@ namespace FieldTablet
             if (!visible) Invalidate();
         }
 
+        /// <summary>
+        /// Moves and sizes the whole layer: what is drawn at (0, 0) lands at <paramref name="position"/> (1080p units),
+        /// and everything is drawn <paramref name="scale"/> times bigger. Costs nothing when unchanged.
+        /// </summary>
+        public void SetPlacement(Vector2 position, float scale)
+        {
+            var at = new Vector2 { x = position.x, y = -position.y };
+            if (_layerTransform.anchoredPosition != at) _layerTransform.anchoredPosition = at;
+            if (Math.Abs(_layerTransform.localScale.x - scale) > 0.0001f) _layerTransform.localScale = new Vector3 { x = scale, y = scale, z = 1f };
+        }
+
         /// <summary>The tablet's 1080p layout scaled to the real screen.</summary>
         public static void SetScale(float scale)
         {

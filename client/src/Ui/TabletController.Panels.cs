@@ -159,6 +159,7 @@ namespace FieldTablet
             x += 14f;
             if (ToolbarButton(ref x, bar, "Guide", _showGuide, 70f)) _showGuide = !_showGuide;
             if (MinimapOn && ToolbarButton(ref x, bar, "Move minimap", false, 124f)) OpenMinimapEditor();
+            if (CompassOn && ToolbarButton(ref x, bar, "Move compass", false, 124f)) OpenCompassEditor();
 
             GUI.Label(new Rect(x + 6f, bar.y, Mathf.Max(0f, bar.xMax - x - 6f), bar.height), ToolHint(), Gfx.Small);
         }

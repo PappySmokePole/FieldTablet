@@ -12,7 +12,7 @@ namespace FieldTablet
     internal sealed partial class TabletController
     {
         private const float CompassHeight = 40f;
-        private const float CompassTop = 10f;
+        private const float CompassFootprint = 80f; // strip, markers under it and the faced marker's name
         private const float CompassHalfView = 80f; // degrees from the centre to each end of the strip
 
         private static readonly string[] Headings = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
@@ -64,8 +64,9 @@ namespace FieldTablet
         {
             EnsureCompassLook();
 
-            float width = Mathf.Clamp(Settings.CompassWidth.Value, 300f, Mathf.Min(1100f, VirtualWidth - 40f));
-            var strip = new Rect((VirtualWidth - width) / 2f, CompassTop, width, CompassHeight);
+            // Drawn at (0, 0) and unscaled: the caller moves and sizes it (see CompassRect).
+            float width = CompassWidth;
+            var strip = new Rect(0f, 0f, width, CompassHeight);
             float center = strip.center.x;
             float pxPerDegree = width / 2f / CompassHalfView;
 
