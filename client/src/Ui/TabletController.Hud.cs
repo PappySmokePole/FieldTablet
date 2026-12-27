@@ -95,7 +95,12 @@ namespace FieldTablet
                 key = Step(key, (int)frame.x * 7919 + (int)frame.y);
                 key = Step(key, (int)frame.width);
                 key = Step(key, (int)(Settings.MinimapOpacity.Value * 100f));
-                if (_miniLayer.NeedsRebuild(key)) Rebuild(_miniLayer, () => DrawMinimap(frame));
+                if (_miniLayer.NeedsRebuild(key))
+                {
+                    // Nothing may spill past the frame (its 2-pixel border is just outside the map).
+                    _miniLayer.SetClip(new Rect(frame.x - 2f, frame.y - 2f, frame.width + 4f, frame.height + 4f));
+                    Rebuild(_miniLayer, () => DrawMinimap(frame));
+                }
                 _miniLayer.SetVisible(true);
             }
         }
