@@ -7,7 +7,7 @@ Press one key in raid and a tablet opens with a map of the level. Great if you'r
 
 | Your SPT version | Download | Open key |
 |---|---|---|
-| **SPT 5.0.x** | **3.2.2** or newer (3.x) | `J` |
+| **SPT 5.0.x** | **3.3.1** or newer (3.x) | `J` |
 | SPT 4.1.x | **1.4.1** (the last 1.x release) | `M` |
 
 The 3.x versions only work on SPT 5.0 and the 1.x versions only work on SPT 4.1. They don't mix, so grab the one that
@@ -39,7 +39,9 @@ matches your SPT. New features only go into the 5.0 version. The 5.0 code is on 
   screen while the tablet is closed. To move or resize it, open the tablet and click *Move minimap* on the toolbar, then
   drag it, drag its corner, or scroll over it to zoom.
 - **Compass** (**off by default**, 5.0 only): turn on *Show compass* in F12 under *8. Compass* for a strip at the top of
-  the screen with your heading, tasks, extracts and waypoints.
+  the screen with your heading, tasks, extracts and waypoints. To move or resize it, open the tablet in raid and click
+  *Move compass* on the toolbar, then drag it, drag its bottom-right corner to change the size, or scroll over it to make
+  it wider or narrower. *Reset to default* puts it back. The same settings are in F12.
 - **Hold to peek**: hold the open key to look at the map while you keep moving, let go to close it. A quick tap
   opens it as usual.
 - **Make it yours** in F12: a size and an icon for every marker type, colours for bots from other mods (RUAF, UNTAR
@@ -116,7 +118,9 @@ server/src/
 
 ## Changes
 
-**3.2.2** (SPT 5.0): performance. The compass and minimap only redraw when something on them changes, not every frame.
+**3.3.1** (SPT 5.0): you can move and resize the compass now. Open the tablet in raid with the compass on and click
+*Move compass* on the toolbar, or use the size and position settings in F12 under *8. Compass*. The compass and minimap
+also only redraw when something on them changes, not every frame.
 
 **3.2.1** (SPT 5.0): new compass at the top of the screen, off by default (F12 > *8. Compass*). The minimap and compass
 hide while your inventory or a loot screen is open. Story tasks are named by their chapter (Batya, The Labyrinth...)

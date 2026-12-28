@@ -40,6 +40,9 @@ namespace FieldTablet
         /// <summary>Top-left corner of what is being drawn, added to every rectangle (like a GUI group).</summary>
         public Vector2 Origin;
 
+        private Vector2 _clipAt;          // top-left of the clip area; the layer itself sits there when clipping
+        private bool _clipping;
+
         public HudLayer(string name)
         {
             EnsureCanvas();
@@ -67,6 +70,35 @@ namespace FieldTablet
             _visible = visible;
             _layer.SetActive(visible);
             if (!visible) Invalidate();
+        }
+
+        /// <summary>
+        /// Moves and sizes the whole layer: what is drawn at (0, 0) lands at <paramref name="position"/> (1080p units),
+        /// and everything is drawn <paramref name="scale"/> times bigger. Costs nothing when unchanged.
+        /// </summary>
+        public void SetPlacement(Vector2 position, float scale)
+        {
+            var at = new Vector2 { x = position.x, y = -position.y };
+            if (_layerTransform.anchoredPosition != at) _layerTransform.anchoredPosition = at;
+            if (Math.Abs(_layerTransform.localScale.x - scale) > 0.0001f) _layerTransform.localScale = new Vector3 { x = scale, y = scale, z = 1f };
+        }
+
+        /// <summary>
+        /// Cuts off anything drawn outside <paramref name="area"/> (1080p units), like a GUI group does, so lines
+        /// and markers never spill over the game view. Costs nothing when unchanged.
+        /// </summary>
+        public void SetClip(Rect area)
+        {
+            if (!_clipping)
+            {
+                _clipping = true;
+                _layer.AddComponent<RectMask2D>();
+            }
+            _clipAt = area.position;
+            var at = new Vector2 { x = area.x, y = -area.y };
+            if (_layerTransform.anchoredPosition != at) _layerTransform.anchoredPosition = at;
+            var size = new Vector2 { x = area.width, y = area.height };
+            if (_layerTransform.sizeDelta != size) _layerTransform.sizeDelta = size;
         }
 
         /// <summary>The tablet's 1080p layout scaled to the real screen.</summary>
@@ -117,7 +149,7 @@ namespace FieldTablet
             if (image.texture == null || image.texture.Pointer != texture.Pointer) image.texture = texture;
             if (image.uvRect != uv) image.uvRect = uv;
             if (image.color != color) image.color = color;
-            Place(image.rectTransform, Origin.x + rect.x, Origin.y + rect.y, rect.width, rect.height);
+            Place(image.rectTransform, Origin.x + rect.x - _clipAt.x, Origin.y + rect.y - _clipAt.y, rect.width, rect.height);
         }
 
         public void Text(Rect rect, string text, GUIStyle style, Color color)
@@ -154,7 +186,7 @@ namespace FieldTablet
             if (label.color != color) label.color = color;
             var shade = new Color { r = 0f, g = 0f, b = 0f, a = 0.85f * color.a };
             if (shadow.effectColor != shade) shadow.effectColor = shade;
-            Place(label.rectTransform, Origin.x + rect.x, Origin.y + rect.y, rect.width, rect.height);
+            Place(label.rectTransform, Origin.x + rect.x - _clipAt.x, Origin.y + rect.y - _clipAt.y, rect.width, rect.height);
         }
 
         /// <summary>Top-left anchored placement in 1080p units (UI y runs up, the tablet's runs down).</summary>

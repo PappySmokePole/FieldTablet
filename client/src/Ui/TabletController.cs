@@ -477,6 +477,7 @@ namespace FieldTablet
             if (open == _open) return;
             _open = open;
             _minimapEdit = false;
+            _compassEdit = false;
             if (open)
             {
                 _unblockInputFrame = -1;
@@ -506,6 +507,7 @@ namespace FieldTablet
         private void OnEscape()
         {
             if (_minimapEdit) _minimapEdit = false;
+            else if (_compassEdit) _compassEdit = false;
             else if (_contextMenuOpen) _contextMenuOpen = false;
             else if (_draftActive) _draftActive = false;
             else if (_selected != null) _selected = null;

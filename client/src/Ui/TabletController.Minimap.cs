@@ -88,6 +88,7 @@ namespace FieldTablet
         private void OpenMinimapEditor()
         {
             CloseMenus();
+            _compassEdit = false;
             _minimapEdit = true;
         }
 

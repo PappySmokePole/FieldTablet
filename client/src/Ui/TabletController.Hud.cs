@@ -57,7 +57,16 @@ namespace FieldTablet
                     key = Step(key, (int)(Settings.CompassOpacity.Value * 100f));
                     key = Step(key, (Settings.CompassTasks.Value ? 1 : 0) | (Settings.CompassExtracts.Value ? 2 : 0) | (Settings.CompassMarkers.Value ? 4 : 0));
                     key = Step(key, (int)VirtualWidth);
-                    if (_compassLayer.NeedsRebuild(key)) Rebuild(_compassLayer, () => DrawCompass(heading));
+                    key = Step(key, (int)VirtualHeight);
+                    var place = CompassRect();
+                    float scale = CompassScale;
+                    key = Step(key, (int)place.x * 7919 + (int)place.y);
+                    key = Step(key, (int)(scale * 100f));
+                    if (_compassLayer.NeedsRebuild(key))
+                    {
+                        _compassLayer.SetPlacement(place.position, scale);
+                        Rebuild(_compassLayer, () => DrawCompass(heading));
+                    }
                     _compassLayer.SetVisible(true);
                 }
             }
@@ -86,7 +95,12 @@ namespace FieldTablet
                 key = Step(key, (int)frame.x * 7919 + (int)frame.y);
                 key = Step(key, (int)frame.width);
                 key = Step(key, (int)(Settings.MinimapOpacity.Value * 100f));
-                if (_miniLayer.NeedsRebuild(key)) Rebuild(_miniLayer, () => DrawMinimap(frame));
+                if (_miniLayer.NeedsRebuild(key))
+                {
+                    // Nothing may spill past the frame (its 2-pixel border is just outside the map).
+                    _miniLayer.SetClip(new Rect(frame.x - 2f, frame.y - 2f, frame.width + 4f, frame.height + 4f));
+                    Rebuild(_miniLayer, () => DrawMinimap(frame));
+                }
                 _miniLayer.SetVisible(true);
             }
         }

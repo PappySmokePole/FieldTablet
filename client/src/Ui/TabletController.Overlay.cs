@@ -30,6 +30,7 @@ namespace FieldTablet
                 GUI.depth = -50;
 
                 if (_open && _minimapEdit) DrawMinimapEditor();
+                else if (_open && _compassEdit) DrawCompassEditor();
                 else if (_open) DrawTablet();
                 else if (repaint)
                 {
