@@ -208,6 +208,7 @@ namespace FieldTablet
                 return;
             }
             _pinsDirty = false;
+            _pinsBuilt++;
             _pinQuests = _quests.Version;
             _pinExtracts = _extracts.Version;
             _pinMarkers = _markers.Version;
@@ -660,10 +661,7 @@ namespace FieldTablet
             var rect = aspect >= 1f
                 ? new Rect(at.x - size / 2f, at.y - size / aspect / 2f, size, size / aspect)
                 : new Rect(at.x - size * aspect / 2f, at.y - size / 2f, size * aspect, size);
-            var old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, color.a);
-            GUI.DrawTexture(rect, custom);
-            GUI.color = old;
+            Gfx.Image(rect, custom, new Color(1f, 1f, 1f, color.a));
             return true;
         }
 

@@ -30,14 +30,11 @@ namespace FieldTablet
                 GUI.depth = -50;
 
                 if (_open && _minimapEdit) DrawMinimapEditor();
+                else if (_open && _compassEdit) DrawCompassEditor();
                 else if (_open) DrawTablet();
                 else if (repaint)
                 {
                     if (Settings.ShowWorldMarkers.Value) DrawWorldMarkers();
-                    // Out of the way while the inventory or a loot screen is open.
-                    bool menuOpen = _me != null && _me.IsInventoryOpened;
-                    if (MinimapOn && !menuOpen) DrawMinimap(MinimapRect());
-                    if (CompassOn && !menuOpen) DrawCompass();
                 }
                 if (repaint) DrawToasts();
             }

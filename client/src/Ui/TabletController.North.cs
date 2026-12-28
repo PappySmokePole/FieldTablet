@@ -12,6 +12,9 @@ namespace FieldTablet
         /// <summary>Quarter turns (0-3) from the game's world axes to the north-up map.</summary>
         private int _mapTurn;
 
+        /// <summary>Tint for map pictures (the minimap draws its map see-through).</summary>
+        private Color _mapTint = Color.white;
+
         /// <summary>Degrees to take off a world heading to get the direction on the north-up map.</summary>
         private float MapTurnDegrees => _mapTurn * 90f;
 
@@ -67,7 +70,7 @@ namespace FieldTablet
             // Texture coordinates at the bottom-left and top-right corners of what is shown.
             var bottomLeft = TextureUv(S2W(view, new Vector2(shown.xMin, shown.yMax), null), textureTurn, minX, minZ, sizeX, sizeZ);
             var topRight = TextureUv(S2W(view, new Vector2(shown.xMax, shown.yMin), null), textureTurn, minX, minZ, sizeX, sizeZ);
-            GUI.DrawTextureWithTexCoords(shown, texture, new Rect(bottomLeft.x, bottomLeft.y, topRight.x - bottomLeft.x, topRight.y - bottomLeft.y));
+            Gfx.ImageUv(shown, texture, new Rect(bottomLeft.x, bottomLeft.y, topRight.x - bottomLeft.x, topRight.y - bottomLeft.y), _mapTint);
         }
 
         /// <summary>Where a world point is on a picture of a world rectangle that was itself turned by <paramref name="textureTurn"/>.</summary>
