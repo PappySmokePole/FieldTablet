@@ -7,7 +7,7 @@ namespace FieldTablet
     /// <summary>
     /// The tasks a player picked for the compass (the "Compass" button on a task in the tablet's task list). When none
     /// of the picked tasks is started on this map, the compass shows every task, as before. Kept in a small text file
-    /// next to the mod's config (one task id per line), read once and written only when a pick changes.
+    /// in BepInEx/pappy-data (one task id per line), read once and written only when a pick changes.
     /// </summary>
     internal static class CompassPicks
     {
@@ -16,7 +16,9 @@ namespace FieldTablet
         /// <summary>Goes up on every change, so the compass knows to redraw.</summary>
         public static int Version { get; private set; }
 
-        private static string FilePath => Path.Combine(BepInEx.Paths.ConfigPath, Plugin.Guid + ".compass-tasks.txt");
+        // Not in BepInEx/config: mod updaters share that folder, and picks are personal.
+        private static string Folder => Path.Combine(BepInEx.Paths.BepInExRootPath, "pappy-data");
+        private static string FilePath => Path.Combine(Folder, Plugin.Guid + ".compass-tasks.txt");
 
         private static HashSet<string> Ids
         {
@@ -69,6 +71,7 @@ namespace FieldTablet
             {
                 var lines = new List<string> { "# Field Tablet: tasks picked for the compass (task ids). Delete this file to show all tasks again." };
                 lines.AddRange(Ids);
+                Directory.CreateDirectory(Folder);
                 File.WriteAllLines(FilePath, lines);
             }
             catch (Exception ex)
