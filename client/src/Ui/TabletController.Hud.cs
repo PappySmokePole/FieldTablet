@@ -52,6 +52,7 @@ namespace FieldTablet
                     key = Step(key, (int)MathF.Floor(me.x));
                     key = Step(key, (int)MathF.Floor(me.z));
                     key = Step(key, _pinsBuilt);
+                    key = Step(key, CompassPicks.Version);
                     key = Step(key, FollowKey(1f));
                     key = Step(key, (int)Settings.CompassWidth.Value);
                     key = Step(key, (int)(Settings.CompassOpacity.Value * 100f));

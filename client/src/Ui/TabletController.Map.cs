@@ -41,6 +41,7 @@ namespace FieldTablet
             public bool TooltipDistance;
             public bool Faded;          // a finished task step: shown dimmed on the map, left off the compass
             public Player Follow;       // enemy mark on a bot: drawn where the bot is now, hidden once it dies
+            public string QuestId;      // task pins: which task, for the compass picks
         }
 
         private sealed class WorldMark
@@ -311,6 +312,7 @@ namespace FieldTablet
                         Color = color,
                         ItemDot = spot.HasItem,
                         Faded = spot.AllDone,
+                        QuestId = quest.id,
                         Label = quest.name,
                         LabelColor = color,
                         LabelOffset = -19f,

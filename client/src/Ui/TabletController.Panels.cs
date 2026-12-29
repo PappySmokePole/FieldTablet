@@ -18,6 +18,7 @@ namespace FieldTablet
             public QuestInfo Quest;
             public bool Header;         // a "On Customs" / "Any location" heading instead of a task
             public string HeaderText;
+            public bool MapTasks;       // the heading of this map's tasks (carries the compass 'show all' button)
             public string Count;
             public bool AllDone;
             public string Description;
@@ -473,7 +474,15 @@ namespace FieldTablet
                 // Only rows inside the visible part of the list are drawn.
                 if (y + row.Height >= _taskScroll.y && y <= _taskScroll.y + r.height)
                 {
-                    if (row.Header) GUI.Label(new Rect(0f, y + (row.Height - 24f), width, 24f), row.HeaderText, Gfx.Small);
+                    if (row.Header)
+                    {
+                        GUI.Label(new Rect(0f, y + (row.Height - 24f), width, 24f), row.HeaderText, Gfx.Small);
+                        if (row.MapTasks && CompassOn && AnyCompassPick()
+                            && GUI.Button(new Rect(width - 170f, y + (row.Height - 24f), 166f, 22f), "Show all on compass", Gfx.Btn))
+                        {
+                            CompassPicks.Clear(MapQuestIds());
+                        }
+                    }
                     else DrawTaskRow(row, y, width);
                 }
                 y += row.Height;
@@ -506,7 +515,7 @@ namespace FieldTablet
                 if (quest.anyMap == mapTasks) continue;
                 if (first)
                 {
-                    _taskRows.Add(new TaskRow { Header = true, HeaderText = title, Height = 28f + (_taskRows.Count > 0 ? topGap : 0f) });
+                    _taskRows.Add(new TaskRow { Header = true, HeaderText = title, MapTasks = mapTasks, Height = 28f + (_taskRows.Count > 0 ? topGap : 0f) });
                     first = false;
                 }
                 _taskRows.Add(MeasureTask(quest, width));
@@ -548,6 +557,16 @@ namespace FieldTablet
             {
                 Gfx.Rect(new Rect(0f, y, width, row.Height - 6f), _focusQuest == quest.id ? Gfx.RowFocused : Gfx.Row);
             }
+            // Picks this task for the compass; drawn before the row's own button so it gets the click.
+            bool compassButton = CompassOn && !quest.anyMap && Settings.CompassTasks.Value;
+            if (compassButton)
+            {
+                bool picked = CompassPicks.Has(quest.id);
+                if (GUI.Button(new Rect(width - 160f, y + 13f, 84f, 24f), picked ? "On compass" : "Compass", picked ? Gfx.BtnOn : Gfx.Btn))
+                {
+                    CompassPicks.Toggle(quest.id);
+                }
+            }
             if (GUI.Button(new Rect(0f, y, width, 50f), GUIContent.none, GUIStyle.none))
             {
                 quest.Expanded = !quest.Expanded;
@@ -555,8 +574,9 @@ namespace FieldTablet
                 _taskListVersion = -1;
             }
             Gfx.Icon(Gfx.Diamond, new Vector2(16f, y + 25f), 14f, row.AllDone ? Gfx.TaskDone : Gfx.TaskColor);
-            GUI.Label(new Rect(32f, y + 4f, width - 100f, 24f), quest.name, Gfx.Header);
-            GUI.Label(new Rect(32f, y + 26f, width - 100f, 20f), quest.trader, Gfx.Small);
+            float textWidth = compassButton ? width - 196f : width - 100f;
+            GUI.Label(new Rect(32f, y + 4f, textWidth, 24f), quest.name, Gfx.Header);
+            GUI.Label(new Rect(32f, y + 26f, textWidth, 20f), quest.trader, Gfx.Small);
             GUI.Label(new Rect(width - 70f, y + 4f, 62f, 24f), row.Count, row.AllDone ? Gfx.CountDone : Gfx.Count);
             GUI.Label(new Rect(width - 70f, y + 26f, 62f, 20f), quest.Expanded ? "less" : "more", Gfx.RightTiny);
             if (!quest.Expanded || row.ObjectiveHeights == null) return;

@@ -152,7 +152,7 @@ namespace FieldTablet
                 "How dark the compass background is. Letters and markers stay solid.", new AcceptableValueRange<float>(0f, 1f),
                 new ConfigurationManagerAttributes { Order = 7 }));
             CompassTasks = cfg.Bind(compass, "Compass shows tasks", true, new ConfigDescription(
-                "Task places you haven't finished yet.", null, new ConfigurationManagerAttributes { Order = 6 }));
+                "Task places you haven't finished yet. Too many? On the tablet's task list, click 'Compass' on the tasks you want: then only those show on the compass ('Show all on compass' undoes it).", null, new ConfigurationManagerAttributes { Order = 6 }));
             CompassExtracts = cfg.Bind(compass, "Compass shows extracts", true, new ConfigDescription(
                 "Extracts you can use.", null, new ConfigurationManagerAttributes { Order = 5 }));
             CompassMarkers = cfg.Bind(compass, "Compass shows waypoints and markers", true, new ConfigDescription(

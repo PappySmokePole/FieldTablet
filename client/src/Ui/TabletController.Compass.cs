@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FieldTablet
@@ -118,11 +119,12 @@ namespace FieldTablet
         private void DrawCompassMarkers(Rect strip, float heading, float pxPerDegree)
         {
             var me = _me.Position;
+            bool onlyPicked = AnyCompassPick();
             Pin nearest = null;
             float nearestOffset = float.MaxValue, nearestX = 0f;
             foreach (var pin in _pins)
             {
-                if (!CompassShows(pin)) continue;
+                if (!CompassShows(pin, onlyPicked)) continue;
                 if (pin.Follow != null && !Following(pin.Follow, ref pin.World)) continue;
                 float dx = pin.World.x - me.x, dz = pin.World.z - me.z;
                 if (dx * dx + dz * dz < 4f) continue;
@@ -152,11 +154,30 @@ namespace FieldTablet
             }
         }
 
-        private static bool CompassShows(Pin pin)
+        /// <summary>True when a task on this map is picked for the compass: then only picked tasks are shown on it.</summary>
+        private bool AnyCompassPick()
+        {
+            if (!_quests.Loaded) return false;
+            foreach (var quest in _quests.Quests)
+            {
+                if (!quest.anyMap && CompassPicks.Has(quest.id)) return true;
+            }
+            return false;
+        }
+
+        private IEnumerable<string> MapQuestIds()
+        {
+            foreach (var quest in _quests.Quests)
+            {
+                if (!quest.anyMap) yield return quest.id;
+            }
+        }
+
+        private static bool CompassShows(Pin pin, bool onlyPicked)
         {
             switch (pin.Type)
             {
-                case MarkerType.Task: return Settings.CompassTasks.Value && !pin.Faded;
+                case MarkerType.Task: return Settings.CompassTasks.Value && !pin.Faded && (!onlyPicked || CompassPicks.Has(pin.QuestId));
                 case MarkerType.Extract: return Settings.CompassExtracts.Value;
                 case MarkerType.Waypoint:
                 case MarkerType.TeamMarker:
